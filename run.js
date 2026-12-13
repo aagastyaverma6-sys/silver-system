@@ -45,42 +45,118 @@ window.starterSnippets = {
 };
 
 (function () {
+  window.__nebulaPreviewLogs = [];
+
   const CONSOLE_BRIDGE = `<script>
 (function(){
+  const fmt = (a) => {
+    if (a instanceof Error) return a.stack || (a.name + ': ' + a.message);
+    if (typeof a === 'object' && a !== null) {
+      try { return JSON.stringify(a); } catch { return String(a); }
+    }
+    return String(a);
+  };
   const send = (level, args) => {
     try {
-      parent.postMessage({ __nebula_console: true, level, args: Array.from(args).map(a => {
-        if (typeof a === 'object') { try { return JSON.stringify(a); } catch { return String(a); } }
-        return String(a);
-      }) }, '*');
+      parent.postMessage({ __nebula_console: true, level, args: Array.from(args).map(fmt) }, '*');
     } catch {}
   };
   ['log','info','warn','error'].forEach(l => {
     const orig = console[l];
     console[l] = function(...a){ send(l, a); orig.apply(console, a); };
   });
-  window.addEventListener('error', e => send('error', [e.message + ' (line ' + e.lineno + ')']));
+  window.addEventListener('error', e => {
+    const msg = e.error ? fmt(e.error) : (e.message + ' (line ' + e.lineno + ')');
+    send('error', [msg]);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    send('error', ['Unhandled Promise Rejection: ' + fmt(e.reason)]);
+  });
 })();
 <\/script>`;
 
   window.addEventListener('message', (e) => {
     if (!e.data || !e.data.__nebula_console) return;
+    const text = `[${e.data.level.toUpperCase()}] ${e.data.args.join(' ')}`;
+    window.__nebulaPreviewLogs.push(text);
+    if (window.__nebulaPreviewLogs.length > 80) window.__nebulaPreviewLogs.shift();
+
     const body = document.getElementById('console-content');
     if (!body) return;
     const row = document.createElement('div');
     row.className = `term-line term-${e.data.level === 'error' ? 'error' : e.data.level === 'warn' ? 'warn' : 'info'}`;
-    row.textContent = `[${e.data.level.toUpperCase()}] ${e.data.args.join(' ')}`;
+    row.textContent = text;
     body.appendChild(row);
     body.scrollTop = body.scrollHeight;
   });
 
   window.clearWebConsole = () => {
+    window.__nebulaPreviewLogs = [];
     const body = document.getElementById('console-content');
     if (body) body.innerHTML = '';
   };
 
+  function getVfsSnapshot() {
+    const files = window.getWorkspaceFiles ? window.getWorkspaceFiles() : [];
+    const activeName = window.getActiveFileName ? window.getActiveFileName() : '';
+    const activeCode = window.editor ? window.editor.getValue() : null;
+    return files
+      .filter(f => !f.isFolder)
+      .map(f => ({
+        name: f.name,
+        content: (f.name === activeName && activeCode !== null) ? activeCode : (f.content || '')
+      }));
+  }
+
+  function resolveVfsAsset(vfsFiles, rawRef) {
+    if (!rawRef || /^(https?:|data:|blob:|\/\/)/i.test(rawRef)) return null;
+    const clean = rawRef.split('?')[0].split('#')[0].replace(/^\.\//, '').replace(/^\/+/, '');
+    return (
+      vfsFiles.find(f => f.name === clean) ||
+      vfsFiles.find(f => f.name.endsWith('/' + clean)) ||
+      null
+    );
+  }
+
+  function buildBundledPreviewHtml() {
+    const vfs = getVfsSnapshot();
+    const activeName = window.getActiveFileName ? window.getActiveFileName() : '';
+    let htmlFile = null;
+    if (/\.html?$/i.test(activeName)) {
+      htmlFile = vfs.find(f => f.name === activeName);
+    }
+    if (!htmlFile) {
+      htmlFile = vfs.find(f => /^index\.html?$/i.test(f.name)) || vfs.find(f => /\.html?$/i.test(f.name));
+    }
+
+    let code = htmlFile ? htmlFile.content : (window.editor ? window.editor.getValue() : '');
+
+    // Inline local <link rel="stylesheet" href="..."> from VFS
+    code = code.replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*href=["']([^"']+)["'][^>]*\/?>/gi, (full, href) => {
+      const asset = resolveVfsAsset(vfs, href);
+      return asset ? `<style data-vfs="${asset.name}">\n${asset.content}\n</style>` : full;
+    });
+    code = code.replace(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']?stylesheet["']?[^>]*\/?>/gi, (full, href) => {
+      const asset = resolveVfsAsset(vfs, href);
+      return asset ? `<style data-vfs="${asset.name}">\n${asset.content}\n</style>` : full;
+    });
+
+    // Inline local <script src="..."></script> from VFS
+    code = code.replace(/<script\b[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi, (full, src) => {
+      const asset = resolveVfsAsset(vfs, src);
+      if (!asset) return full;
+      const safeJs = asset.content.replace(/<\/script>/gi, '<\\/script>');
+      return `<script data-vfs="${asset.name}">\n${safeJs}\n<\/script>`;
+    });
+
+    const injected = /<\/head>/i.test(code)
+      ? code.replace(/<\/head>/i, `${CONSOLE_BRIDGE}</head>`)
+      : `${CONSOLE_BRIDGE}${code}`;
+
+    return { html: injected, sourceName: htmlFile?.name || activeName || 'preview' };
+  }
+
   window.renderHtmlPreview = (openPanel = true) => {
-    const code = window.editor ? window.editor.getValue() : '';
     const iframe = document.getElementById('web-viewer');
     const panel = document.getElementById('preview-panel');
     if (!iframe || !panel) return;
@@ -90,14 +166,12 @@ window.starterSnippets = {
     }
 
     window.clearWebConsole();
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    const injected = code.includes('</head>')
-      ? code.replace('</head>', `${CONSOLE_BRIDGE}</head>`)
-      : `${CONSOLE_BRIDGE}${code}`;
-    doc.open();
-    doc.write(injected);
-    doc.close();
+    const { html, sourceName } = buildBundledPreviewHtml();
+    const urlLabel = document.querySelector('.preview-url span:last-child');
+    if (urlLabel) urlLabel.textContent = `live://${sourceName}`;
+
+    // Use srcdoc for a clean, isolated browsing context on every render
+    iframe.srcdoc = html;
   };
 
   window.reloadPreview = () => {
@@ -113,9 +187,11 @@ window.starterSnippets = {
   };
 
   window.openPreviewExternal = () => {
-    const code = window.editor ? window.editor.getValue() : '';
-    const blob = new Blob([code], { type: 'text/html' });
-    window.open(URL.createObjectURL(blob), '_blank');
+    const { html } = buildBundledPreviewHtml();
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   function printOutputPanel(htmlText, isError = false) {

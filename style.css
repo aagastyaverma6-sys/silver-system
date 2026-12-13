@@ -726,10 +726,11 @@ html, body {
 
 .preview-frame-wrap {
   flex: 1;
-  background: #fff;
+  background: var(--bg);
   display: flex;
   justify-content: center;
   overflow: auto;
+  padding: 0;
 }
 
 #web-viewer {
@@ -737,6 +738,7 @@ html, body {
   height: 100%;
   border: none;
   background: #fff;
+  box-shadow: 0 0 0 1px var(--border), 0 12px 32px rgba(0, 0, 0, 0.35);
   transition: width 0.2s ease;
 }
 
