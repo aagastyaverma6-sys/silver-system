@@ -93,6 +93,11 @@
     80: 'r', 78: 'sql', 45: 'asm', 47: 'vb', 59: 'fortran'
   };
 
+  // Escape untrusted workspace text before inserting it into generated markup.
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
   // Toast Notifications
   window.showToast = (message, type = 'info') => {
     const container = document.getElementById('toast-container');
@@ -100,7 +105,10 @@
     const toast = document.createElement('div');
     toast.className = `nx-toast nx-toast-${type}`;
     const iconName = type === 'success' ? 'check' : type === 'error' ? 'x' : 'info';
-    toast.innerHTML = `${window.NebulaIcons?.getIcon(iconName, 14) || ''}<span>${message}</span>`;
+    toast.innerHTML = window.NebulaIcons?.getIcon(iconName, 14) || '';
+    const label = document.createElement('span');
+    label.textContent = String(message);
+    toast.appendChild(label);
     container.appendChild(toast);
     setTimeout(() => toast.classList.add('show'), 10);
     setTimeout(() => {
@@ -455,7 +463,7 @@
     bc.innerHTML = `<span class="bc-item">workspace</span>` + parts.map((p, i) => {
       const isLast = i === parts.length - 1;
       const icon = isLast ? window.NebulaIcons.getFileIcon(p, 13) : window.NebulaIcons.getIcon('folder', 13);
-      return `<span class="bc-sep">/</span><span class="bc-item ${isLast ? 'active' : ''}">${icon}<span>${p}</span></span>`;
+      return `<span class="bc-sep">/</span><span class="bc-item ${isLast ? 'active' : ''}">${icon}<span>${escapeHtml(p)}</span></span>`;
     }).join('');
   }
 
@@ -472,7 +480,7 @@
       const dirty = __dirtyIds.has(f.id) ? '<span class="tab-dirty">●</span>' : '';
       el.innerHTML = `
         ${window.NebulaIcons.getFileIcon(f.name, 14)}
-        <span class="tab-name" title="${f.name}">${baseName}</span>
+        <span class="tab-name" title="${escapeHtml(f.name)}">${escapeHtml(baseName)}</span>
         ${dirty}
         <button class="tab-close" title="Close (Alt+W)">${window.NebulaIcons.getIcon('x', 12)}</button>
       `;
@@ -522,8 +530,8 @@
         const chev = window.NebulaIcons.getIcon(collapsed ? 'chevronRight' : 'chevronDown', 13);
         const fld = window.NebulaIcons.getIcon('folder', 14, '', '#e2b86b');
         html += `
-          <div class="tree-row tree-folder" style="padding-left:${10 + depth * 14}px" data-folder="${d.path}">
-            ${chev}${fld}<span class="tree-label">${dk}</span>
+          <div class="tree-row tree-folder" style="padding-left:${10 + depth * 14}px" data-folder="${escapeHtml(d.path)}">
+            ${chev}${fld}<span class="tree-label">${escapeHtml(dk)}</span>
           </div>
         `;
         if (!collapsed) html += buildHtml(d, depth + 1);
@@ -536,7 +544,7 @@
         html += `
           <div class="tree-row tree-file ${active}" style="padding-left:${24 + depth * 14}px" data-id="${f.id}">
             ${window.NebulaIcons.getFileIcon(f.name, 14)}
-            <span class="tree-label">${item.name}</span>
+            <span class="tree-label">${escapeHtml(item.name)}</span>
             <span class="tree-actions">
               <button class="tree-act-btn" data-act="rename" data-id="${f.id}" title="Rename (F2)">${window.NebulaIcons.getIcon('edit', 12)}</button>
               <button class="tree-act-btn" data-act="delete" data-id="${f.id}" title="Delete">${window.NebulaIcons.getIcon('trash', 12)}</button>
@@ -712,14 +720,14 @@
     });
 
     if (!matches.length) {
-      out.innerHTML = `<div class="nx-empty-state">No matches for "${query}"</div>`;
+      out.innerHTML = `<div class="nx-empty-state">No matches for "${escapeHtml(query)}"</div>`;
       return;
     }
 
     out.innerHTML = matches.slice(0, 80).map(m => `
       <div class="search-hit" data-id="${m.file.id}" data-line="${m.lineNum}">
-        <div class="search-hit-file">${window.NebulaIcons.getFileIcon(m.file.name, 13)}<span>${m.file.name}:${m.lineNum}</span></div>
-        <div class="search-hit-line">${m.line.replace(/</g, '&lt;').slice(0, 90)}</div>
+        <div class="search-hit-file">${window.NebulaIcons.getFileIcon(m.file.name, 13)}<span>${escapeHtml(m.file.name)}:${m.lineNum}</span></div>
+        <div class="search-hit-line">${escapeHtml(m.line.slice(0, 90))}</div>
       </div>
     `).join('');
 
@@ -830,7 +838,7 @@
       files.forEach(f => {
         const btn = document.createElement('button');
         btn.className = 'palette-item';
-        btn.innerHTML = `<span class="pi-left">${window.NebulaIcons.getFileIcon(f.name, 15)}<span>${f.name}</span></span><span class="pi-cat">File</span>`;
+        btn.innerHTML = `<span class="pi-left">${window.NebulaIcons.getFileIcon(f.name, 15)}<span>${escapeHtml(f.name)}</span></span><span class="pi-cat">File</span>`;
         btn.onclick = () => { openFileById(f.id); window.closeAllModals(); };
         list.appendChild(btn);
       });
@@ -959,7 +967,7 @@
     });
 
     // Init Monaco
-    require.config({ paths: { vs: './vs' } });
+    require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs' } });
     require(['vs/editor/editor.main'], function () {
       registerMonacoThemes();
       window.editor = monaco.editor.create(document.getElementById('editor'), {
