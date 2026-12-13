@@ -1254,6 +1254,7 @@ body.zen-mode .status-bar {
 }
 .nb-run-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 .nb-run-btn.running { opacity: 0.6; animation: pulse 1s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
 .nb-exec-count, .nb-md-badge {
   font-family: 'JetBrains Mono', monospace;

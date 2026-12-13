@@ -2,17 +2,23 @@
 let originalCode = '';
 let ghostDecorations = [];
 
+function stripCodeFences(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/^```[a-zA-Z0-9_-]*\n([\s\S]*?)```$/);
+  return m ? m[1].trim() : t;
+}
+
 window.ask = async (prompt) => {
-  const key = sessionStorage.getItem('nebula_key');
+  const key = sessionStorage.getItem('nebula_key') || localStorage.getItem('nebula_key');
   if (!key) {
     printTerminal('[ERR] AI Key missing. Open AI Copilot sidebar to authenticate.', 'error');
     window.showToast?.('Gemini API key missing', 'error');
     throw new Error('key_missing');
   }
 
-  const model = sessionStorage.getItem('nebula_ai_model') || 'gemini-2.5-flash';
+  const model = sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-2.5-flash';
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-  const proxyBase = sessionStorage.getItem('nebula_ai_proxy')?.trim();
+  const proxyBase = (sessionStorage.getItem('nebula_ai_proxy') || localStorage.getItem('nebula_ai_proxy') || '').trim();
   const requestBody = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
 
   const endpoints = [{ label: 'direct', url: apiUrl }];
@@ -69,9 +75,9 @@ window.runAITransform = async (instruction, replaceSelectionOnly = true) => {
   if (!output) return;
 
   if (replaceSelectionOnly && current.trim()) {
-    window.editor.executeEdits('ai-transform', [{ range: selection, text: output, forceMoveMarkers: true }]);
+    window.editor.executeEdits('ai-transform', [{ range: selection, text: stripCodeFences(output), forceMoveMarkers: true }]);
   } else if (replaceSelectionOnly) {
-    window.editor.setValue(output);
+    window.editor.setValue(stripCodeFences(output));
   } else {
     printTerminal(`[AI RESULT]\n${output}`, 'success');
     appendAIChatMessage('assistant', output);
@@ -89,7 +95,7 @@ window.fixCodeWithAI = async () => {
   originalCode = code;
   const ghostUi = document.getElementById('ghost-ui');
   if (ghostUi) ghostUi.style.display = 'flex';
-  window.editor.setValue(suggestion.trim());
+  window.editor.setValue(stripCodeFences(suggestion));
   const lineCount = window.editor.getModel().getLineCount();
   ghostDecorations = window.editor.deltaDecorations([], [{
     range: new monaco.Range(1, 1, lineCount, 1),
@@ -136,7 +142,7 @@ window.applySuggestedPrompt = async (text) => {
   const res = await window.ask(`Task: ${text}. Return ONLY code, no markdown fences.`);
   if (!res || !window.editor) return;
   const selection = window.editor.getSelection();
-  window.editor.executeEdits('ai-insert', [{ range: selection, text: res, forceMoveMarkers: true }]);
+  window.editor.executeEdits('ai-insert', [{ range: selection, text: stripCodeFences(res), forceMoveMarkers: true }]);
 };
 
 function appendAIChatMessage(role, text) {
@@ -165,6 +171,7 @@ window.sendAIChat = async () => {
   try {
     const ans = await window.ask(fullPrompt);
     if (ans) appendAIChatMessage('assistant', ans);
+    else appendAIChatMessage('assistant', 'No response returned. Check Terminal for details.');
   } catch {
     appendAIChatMessage('assistant', 'Configure your Gemini API key above first.');
   }
@@ -173,13 +180,23 @@ window.sendAIChat = async () => {
 function initAIControls() {
   const saveBtn = document.getElementById('save-key');
   const keyInput = document.getElementById('ai-key');
-  if (keyInput && sessionStorage.getItem('nebula_key')) {
-    keyInput.value = sessionStorage.getItem('nebula_key');
+  const savedKey = sessionStorage.getItem('nebula_key') || localStorage.getItem('nebula_key');
+  if (keyInput && savedKey) {
+    keyInput.value = savedKey;
+    sessionStorage.setItem('nebula_key', savedKey);
   }
   if (saveBtn && keyInput) {
     saveBtn.onclick = () => {
-      sessionStorage.setItem('nebula_key', keyInput.value.trim());
-      printTerminal('[SYS] Gemini API Key saved to session.', 'success');
+      const val = keyInput.value.trim();
+      if (!val) {
+        sessionStorage.removeItem('nebula_key');
+        localStorage.removeItem('nebula_key');
+        printTerminal('[SYS] Gemini API Key cleared.', 'info');
+        return;
+      }
+      sessionStorage.setItem('nebula_key', val);
+      localStorage.setItem('nebula_key', val);
+      printTerminal('[SYS] Gemini API Key saved.', 'success');
       window.showToast?.('AI Key authenticated', 'success');
     };
   }

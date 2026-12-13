@@ -226,7 +226,8 @@
           '  FILES:    ls [-la], cd <dir>, pwd, mkdir <dir>, touch <file>, cat <file>,',
           '            echo <text> [>|>> file], rm <file>, mv <a> <b>, cp <a> <b>,',
           '            grep <pat> [file], head <file>, tail <file>, wc <file>, tree, find',
-          '  RUNTIME:  node <file.js>, js <code>, run [file], open <file>',
+          '  RUNTIME:  node <file.js>, js <code>, python <file.py>, py <code>, run [file], open <file>',
+          '  COLAB:    colab [ls [dir] | pull <file> | push <file> | remote], !<remote_cmd>',
           '  IDE/AI:   ai <prompt>, theme [name], palette, zen, preview, minimap, shortcuts',
           '  SYSTEM:   neofetch, whoami, uname, date, env, export K=V, history, clear'
         ].join('\n'), 'info');
@@ -346,7 +347,14 @@
       case 'head':
       case 'tail': {
         const fileArg = args.find(a => !a.startsWith('-'));
-        const nArg = args.find(a => a.startsWith('-n')) ? parseInt(args[args.indexOf('-n') + 1] || '10', 10) : 10;
+        let nArg = 10;
+        const nIdx = args.indexOf('-n');
+        if (nIdx !== -1 && args[nIdx + 1]) {
+          nArg = Math.max(1, parseInt(args[nIdx + 1], 10) || 10);
+        } else {
+          const compact = args.find(a => /^-n\d+$/.test(a));
+          if (compact) nArg = Math.max(1, parseInt(compact.slice(2), 10) || 10);
+        }
         const f = fileArg ? findFileByPath(resolvePath(s.cwd, fileArg)) : null;
         if (!f) { out(`${cmd}: file not found`, 'error'); return false; }
         const lines = (f.content || '').split('\n');
@@ -397,6 +405,36 @@
       case 'js': {
         if (!args.length) { out('Usage: js console.log(1 + 2)', 'info'); break; }
         runInBrowserJS(args.join(' '));
+        break;
+      }
+
+      case 'python':
+      case 'py': {
+        if (!args.length) { out(`Usage: ${cmd} <file.py | inline_code>`, 'info'); break; }
+        const maybeFile = cmd === 'python' ? findFileByPath(resolvePath(s.cwd, args[0])) : null;
+        const pyCode = maybeFile ? (maybeFile.content || '') : args.join(' ');
+        if (cmd === 'python' && !maybeFile && /\.py$/i.test(args[0])) {
+          out(`python: can't open file '${args[0]}': No such file`, 'error');
+          return false;
+        }
+        try {
+          if (window.NebulaColab?.isRemoteConnected?.()) {
+            await window.executeOnColab(pyCode, (txt, isErr) => out(txt.replace(/\n$/, ''), isErr ? 'error' : 'default'));
+          } else if (window.NebulaColab?.isPyodideActive?.()) {
+            await window.executeOnPyodide(pyCode, (txt, isErr) => out(txt.replace(/\n$/, ''), isErr ? 'error' : 'default'));
+          } else {
+            try {
+              const res = await window.runOnJudge0?.(pyCode, 71, '');
+              if (res?.stdout) out(res.stdout.replace(/\n$/, ''), 'success');
+              if (res?.stderr) out(res.stderr.replace(/\n$/, ''), 'error');
+            } catch {
+              await window.executeOnPyodide?.(pyCode, (txt, isErr) => out(txt.replace(/\n$/, ''), isErr ? 'error' : 'default'));
+            }
+          }
+        } catch (err) {
+          out(String(err?.message || err), 'error');
+          return false;
+        }
         break;
       }
 
@@ -528,7 +566,7 @@
     renderSessionTabs();
     printTerminal('NebulaX v3.0 Real Terminal ready. Type "help" or "neofetch".', 'info');
 
-    const COMMANDS = ['help', 'ls', 'cd', 'pwd', 'mkdir', 'touch', 'cat', 'echo', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'find', 'tree', 'open', 'node', 'js', 'run', 'ai', 'theme', 'neofetch', 'whoami', 'uname', 'date', 'env', 'export', 'history', 'clear', 'palette', 'shortcuts', 'zen', 'preview', 'minimap', 'resetlayout'];
+    const COMMANDS = ['help', 'ls', 'cd', 'pwd', 'mkdir', 'touch', 'cat', 'echo', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'find', 'tree', 'open', 'node', 'js', 'python', 'py', 'run', 'colab', 'ai', 'theme', 'neofetch', 'whoami', 'uname', 'date', 'env', 'export', 'history', 'clear', 'palette', 'shortcuts', 'zen', 'preview', 'minimap', 'resetlayout'];
 
     termInput.addEventListener('keydown', async (e) => {
       const s = getSession();

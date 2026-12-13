@@ -133,7 +133,17 @@ window.starterSnippets = {
     if (!runBtn) return;
 
     runBtn.onclick = async () => {
-      const code = window.editor.getValue();
+      if (window.NebulaNotebook?.isCellMode?.()) {
+        runBtn.classList.add('is-running');
+        try {
+          await window.runAllNotebookCells?.();
+        } finally {
+          runBtn.classList.remove('is-running');
+        }
+        return;
+      }
+
+      const code = window.editor ? window.editor.getValue() : '';
       const langSelect = document.getElementById('lang-select');
       const langVal = langSelect ? langSelect.value : 'html';
 
@@ -151,18 +161,36 @@ window.starterSnippets = {
       window.switchBottomTab?.('output');
       runBtn.classList.add('is-running');
 
-      // Use Colab Kernel if connected and target is Python or Colab
-      if (window.NebulaColab?.isConnected?.() && (langVal === '71' || langVal === 'colab')) {
-        printOutputPanel('[Colab Kernel] Executing on remote machine...');
+      // 1. Remote Jupyter / Colab Tunnel if connected and target is Python
+      if (window.NebulaColab?.isRemoteConnected?.() && (langVal === '71' || langVal === 'colab')) {
+        printOutputPanel('[Jupyter Kernel] Executing on remote machine...');
         try {
           await window.executeOnColab(code, (txt, isErr) => {
             printOutputPanel(txt.replace(/\n$/, ''), isErr);
             printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
           });
-          printOutputPanel('[Colab Kernel] Execution finished.');
+          printOutputPanel('[Jupyter Kernel] Execution finished.');
         } catch (e) {
-          printOutputPanel(`[Colab ERR] ${e.message}`, true);
-          printTerminal(`[Colab ERR] ${e.message}`, 'error');
+          printOutputPanel(`[JUPYTER ERR] ${e.message}`, true);
+          printTerminal(`[JUPYTER ERR] ${e.message}`, 'error');
+        } finally {
+          runBtn.classList.remove('is-running');
+        }
+        return;
+      }
+
+      // 2. Browser Python (Pyodide) if enabled and target is Python
+      if (langVal === '71' && window.NebulaColab?.isPyodideActive?.()) {
+        printOutputPanel('[Browser Python] Executing via Pyodide...');
+        try {
+          await window.executeOnPyodide(code, (txt, isErr) => {
+            printOutputPanel(txt.replace(/\n$/, ''), isErr);
+            printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
+          });
+          printOutputPanel('[Browser Python] Execution finished.');
+        } catch (e) {
+          printOutputPanel(`[PYODIDE ERR] ${e.message}`, true);
+          printTerminal(`[PYODIDE ERR] ${e.message}`, 'error');
         } finally {
           runBtn.classList.remove('is-running');
         }
@@ -174,6 +202,10 @@ window.starterSnippets = {
 
       try {
         const res = await window.runOnJudge0(code, parseInt(langVal, 10), stdinText);
+        if (res.compile_output) {
+          printTerminal(res.compile_output, 'error');
+          printOutputPanel(res.compile_output, true);
+        }
         if (res.stdout) {
           printTerminal(res.stdout, 'success');
           printOutputPanel(res.stdout);
@@ -183,12 +215,54 @@ window.starterSnippets = {
           printOutputPanel(res.stderr, true);
           printTerminal("[SYS] Tip: Press Ctrl+Shift+G for AI Fix Ghost.", 'info');
         }
+        if (res.message) {
+          printTerminal(res.message, 'warn');
+          printOutputPanel(res.message, true);
+        }
         const statusLine = `[RUNTIME] Status: ${res.status?.description || 'Done'}`;
         printTerminal(statusLine, 'info');
         printOutputPanel(statusLine);
       } catch (e) {
-        printTerminal('[ERR] Runtime failure or network blocked.', 'error');
-        printOutputPanel('[ERR] Runtime failure or network blocked.', true);
+        // Automatic in-browser fallback for Python (Pyodide) and JavaScript
+        if (langVal === '71' && window.executeOnPyodide) {
+          printOutputPanel(`[Judge0 unavailable: ${e.message}] Falling back to Browser Python (Pyodide)...`);
+          try {
+            await window.executeOnPyodide(code, (txt, isErr) => {
+              printOutputPanel(txt.replace(/\n$/, ''), isErr);
+              printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
+            });
+            printOutputPanel('[Browser Python] Execution finished.');
+          } catch (pyErr) {
+            printOutputPanel(`[PYODIDE ERR] ${pyErr.message}`, true);
+            printTerminal(`[PYODIDE ERR] ${pyErr.message}`, 'error');
+          }
+        } else if (langVal === '63') {
+          printOutputPanel(`[Judge0 unavailable: ${e.message}] Falling back to Browser JS...`);
+          try {
+            const logs = [];
+            const fakeConsole = {
+              log: (...a) => logs.push(a.map(x => typeof x === 'object' ? JSON.stringify(x, null, 2) : String(x)).join(' ')),
+              info: (...a) => logs.push(a.join(' ')),
+              warn: (...a) => logs.push('[WARN] ' + a.join(' ')),
+              error: (...a) => logs.push('[ERR] ' + a.join(' '))
+            };
+            const res = new Function('console', code)(fakeConsole);
+            if (logs.length) {
+              printOutputPanel(logs.join('\n'));
+              printTerminal(logs.join('\n'), 'success');
+            }
+            if (res !== undefined) {
+              printOutputPanel(String(res));
+              printTerminal(String(res), 'success');
+            }
+          } catch (jsErr) {
+            printOutputPanel(`[JS ERR] ${jsErr.message}`, true);
+            printTerminal(`[JS ERR] ${jsErr.message}`, 'error');
+          }
+        } else {
+          printTerminal(`[ERR] ${e?.message || 'Runtime failure or network blocked.'}`, 'error');
+          printOutputPanel(`[ERR] ${e?.message || 'Runtime failure or network blocked.'}`, true);
+        }
       } finally {
         runBtn.classList.remove('is-running');
       }

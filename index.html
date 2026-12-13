@@ -231,42 +231,49 @@
         <div id="sidebar-tools-list" class="sidebar-tools-list"></div>
       </section>
 
-      <!-- Colab / Remote Runtime View -->
+      <!-- Colab / Python Runtime View -->
       <section id="view-colab" class="sidebar-view">
         <div class="sidebar-header">
-          <span>COLAB RUNTIME (BYOK)</span>
+          <span>PYTHON / JUPYTER RUNTIME</span>
           <span id="colab-status-pill" class="colab-pill disconnected">Disconnected</span>
         </div>
         <div class="sidebar-pad colab-body">
+          <div class="colab-section-title">Zero-Setup Browser Python</div>
+          <button id="pyodide-toggle-btn" class="nx-btn-full" onclick="window.toggleBrowserPython()">Enable Browser Python (Pyodide)</button>
+
+          <hr class="nx-divider" />
+
+          <div class="colab-section-title">Remote Jupyter / Colab Tunnel</div>
           <div class="colab-field">
-            <label>Colab / Jupyter Endpoint URL</label>
-            <input id="colab-url" class="nx-input" type="text" placeholder="https://your-colab-or-jupyter-url" />
+            <label>Jupyter / Tunnel Server URL</label>
+            <input id="colab-url" class="nx-input" type="text" placeholder="http://localhost:8888 or https://...trycloudflare.com" />
           </div>
           <div class="colab-field">
-            <label>API Key / Token (Saved in Browser)</label>
-            <input id="colab-token" class="nx-input" type="password" placeholder="Paste Colab / Jupyter token" />
+            <label>Jupyter Token (Optional)</label>
+            <input id="colab-token" class="nx-input" type="password" placeholder="Paste Jupyter token (if enabled)" />
           </div>
           <label class="colab-check">
             <input id="colab-use-proxy" type="checkbox" />
-            <span>Use Same CORS Proxy (from AI Engine)</span>
+            <span>Use CORS Proxy for REST (from AI Engine)</span>
           </label>
           <div class="colab-btn-row">
             <button class="nx-btn-sm" onclick="window.NebulaColab?.saveConfig()">Save</button>
             <button id="colab-connect-btn" class="nx-btn-sm accent" onclick="window.connectColab()">Connect</button>
             <button id="colab-disconnect-btn" class="nx-btn-sm danger" onclick="window.disconnectColab()" style="display:none;">Disconnect</button>
           </div>
+          <button class="nx-btn-full" onclick="window.copyColabBridgeSnippet()">Copy Colab Tunnel Setup Cell</button>
 
           <hr class="nx-divider" />
 
-          <div class="colab-section-title">Real Machine Controls</div>
+          <div class="colab-section-title">Remote Machine Controls</div>
           <button id="colab-term-mode-btn" class="nx-btn-full" onclick="window.toggleRemoteTerminalMode()" disabled>Terminal: Local VFS</button>
           <div class="colab-btn-row" style="margin-top:6px;">
             <button class="nx-btn-sm" onclick="window.syncColabFiles('list', '')">Remote ls</button>
             <button class="nx-btn-sm" onclick="const p=prompt('Remote file path to pull:'); if(p) window.syncColabFiles('pull', p);">Pull File</button>
-            <button class="nx-btn-sm" onclick="const f=window.getWorkspaceFiles?.().find(x=>x.name); const p=prompt('Remote path to push active file:'); if(p && window.editor) window.syncColabFiles('push', p, window.editor.getValue());">Push File</button>
+            <button class="nx-btn-sm" onclick="const active=window.getActiveFileName?.()||''; const p=prompt('Remote path to push active file:', active); if(p && window.editor) window.syncColabFiles('push', p, window.editor.getValue());">Push File</button>
           </div>
           <div class="colab-hint">
-            Tip: Even without Colab, interactive <code>stdin</code> prompts and Judge0/Browser execution work automatically.
+            Tip: Google Colab has no public API key. Use <strong>Browser Python (Pyodide)</strong> for instant in-browser Python, or run the <strong>Colab Tunnel Setup Cell</strong> inside Colab and paste the tunnel URL above.
           </div>
         </div>
       </section>

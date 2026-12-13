@@ -36,11 +36,16 @@
     }
   ];
 
+  function safeJsonParse(raw, fallback) {
+    if (!raw) return fallback;
+    try { return JSON.parse(raw); } catch { return fallback; }
+  }
+
   function loadInitialFiles() {
-    const v3 = localStorage.getItem('nebula_v3_files');
-    if (v3) return JSON.parse(v3);
-    const v2 = localStorage.getItem('nebula_v2_files');
-    if (v2) return JSON.parse(v2);
+    const v3 = safeJsonParse(localStorage.getItem('nebula_v3_files'), null);
+    if (Array.isArray(v3) && v3.length) return v3;
+    const v2 = safeJsonParse(localStorage.getItem('nebula_v2_files'), null);
+    if (Array.isArray(v2) && v2.length) return v2;
     return DEFAULT_FILES;
   }
 
@@ -72,7 +77,7 @@
 
   const layoutState = {
     ...layoutDefaults,
-    ...(JSON.parse(localStorage.getItem('nebula_layout_v3') || '{}'))
+    ...(safeJsonParse(localStorage.getItem('nebula_layout_v3'), {}))
   };
 
   const persistLayout = () => localStorage.setItem('nebula_layout_v3', JSON.stringify(layoutState));
@@ -426,6 +431,16 @@
 
   window.getActiveFileName = () => getActiveFile()?.name || '';
 
+  const extToJudgeId = {
+    html: 'html', htm: 'html',
+    py: '71', ipynb: '71',
+    js: '63', mjs: '63', cjs: '63', jsx: '63',
+    cpp: '54', cc: '54', cxx: '54',
+    java: '62', rs: '73', c: '50', h: '50',
+    cs: '51', go: '60', php: '68', rb: '72', ts: '74', tsx: '74',
+    r: '80', sql: '78'
+  };
+
   function loadActiveToEditor() {
     if (!window.editor) return;
     const f = getActiveFile();
@@ -439,6 +454,13 @@
     monaco.editor.setModelLanguage(window.editor.getModel(), mode);
     const statusLang = document.getElementById('status-lang');
     if (statusLang) statusLang.textContent = mode.toUpperCase();
+
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const langSel = document.getElementById('lang-select');
+    if (langSel && extToJudgeId[ext]) {
+      langSel.value = extToJudgeId[ext];
+    }
+
     window.NebulaNotebook?.onFileLoaded(f.name, f.content || '');
     setStatus(`Opened ${f.name}`);
   }
@@ -771,7 +793,7 @@
     { id: 'ai-summary', name: 'AI Summarize File', cat: 'AI', icon: 'info', shortcutId: 'ai-summary', run: () => window.summarizeCodeWithAI?.() },
     { id: 'line-stats', name: 'Show Line & Word Stats', cat: 'Workspace', icon: 'barChart', run: () => { const v = window.editor.getValue(); printTerminal(`[STATS] Lines: ${v.split('\n').length}, Words: ${v.trim().split(/\s+/).filter(Boolean).length}, Chars: ${v.length}`, 'info'); } },
     { id: 'export-active-file', name: 'Export Active File', cat: 'Workspace', icon: 'download', shortcutId: 'export-file', run: () => { const f = getActiveFile(); if (!f) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([window.editor.getValue()], { type: 'text/plain' })); a.download = f.name.split('/').pop(); a.click(); window.showToast(`Exported ${f.name}`, 'success'); } },
-    { id: 'duplicate-active-file', name: 'Duplicate Active File', cat: 'Workspace', icon: 'copy', shortcutId: 'duplicate-file', run: () => { const f = getActiveFile(); if (!f) return; const clone = { id: Date.now(), name: `${f.name}.copy`, content: window.editor.getValue() }; __files.push(clone); persistFiles(); openFileById(clone.id); renderExplorer(); } },
+    { id: 'duplicate-active-file', name: 'Duplicate Active File', cat: 'Workspace', icon: 'copy', shortcutId: 'duplicate-file', run: () => { const f = getActiveFile(); if (!f) return; const dot = f.name.lastIndexOf('.'); const copyName = dot > 0 ? `${f.name.slice(0, dot)}.copy${f.name.slice(dot)}` : `${f.name}.copy`; const clone = { id: Date.now(), name: copyName, content: window.editor.getValue() }; __files.push(clone); persistFiles(); openFileById(clone.id); renderExplorer(); } },
     { id: 'toggle-preview-pane', name: 'Toggle Live Preview', cat: 'View', icon: 'preview', shortcutId: 'toggle-preview', run: () => window.togglePreview() },
     { id: 'zen-mode', name: 'Toggle Zen Mode', cat: 'View', icon: 'zen', shortcutId: 'zen-mode', run: () => window.toggleZenMode() },
     { id: 'toggle-minimap', name: 'Toggle Minimap', cat: 'View', icon: 'minimap', shortcutId: 'toggle-minimap', run: () => window.toggleMinimap() },

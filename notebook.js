@@ -123,7 +123,7 @@
                 <option value="python" ${lang === 'python' ? 'selected' : ''}>Python</option>
                 <option value="javascript" ${lang === 'javascript' ? 'selected' : ''}>JavaScript</option>
               </select>` : `<button class="icon-btn-sm" data-act="preview-md" title="Toggle Preview">${window.NebulaIcons.getIcon('preview', 12)}</button>`}
-              <button class="icon-btn-sm" data-act="up" title="Move Up">${window.NebulaIcons.getIcon('chevronRight', 12)}</button>
+              <button class="icon-btn-sm" data-act="up" title="Move Up">${window.NebulaIcons.getIcon('arrowUp', 12)}</button>
               <button class="icon-btn-sm" data-act="add-below" title="Add Cell Below">${window.NebulaIcons.getIcon('plus', 12)}</button>
               <button class="icon-btn-sm" data-act="delete" title="Delete Cell">${window.NebulaIcons.getIcon('trash', 12)}</button>
             </div>
@@ -234,15 +234,26 @@
         const res = fn(fakeConsole);
         if (logs.length) appendOut(logs.join('\n') + '\n', false);
         if (res !== undefined) appendOut(String(res) + '\n', false);
-      } else if (window.NebulaColab?.isConnected?.()) {
+      } else if (window.NebulaColab?.isRemoteConnected?.()) {
         await window.executeOnColab(cell.source, (txt, isErr) => appendOut(txt, isErr));
+      } else if (window.NebulaColab?.isPyodideActive?.()) {
+        await window.executeOnPyodide(cell.source, (txt, isErr) => appendOut(txt, isErr));
       } else {
-        const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(cell.source, '71') : '';
-        const res = await window.runOnJudge0(cell.source, 71, stdinText);
-        if (res.stdout) appendOut(res.stdout, false);
-        if (res.stderr) appendOut(res.stderr, true);
-        if (!res.stdout && !res.stderr && res.status?.description) {
-          appendOut(`[${res.status.description}]\n`, false);
+        try {
+          const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(cell.source, '71') : '';
+          const res = await window.runOnJudge0(cell.source, 71, stdinText);
+          if (res.stdout) appendOut(res.stdout, false);
+          if (res.stderr) appendOut(res.stderr, true);
+          if (res.compile_output) appendOut(res.compile_output, true);
+          if (!res.stdout && !res.stderr && !res.compile_output && res.status?.description) {
+            appendOut(`[${res.status.description}]\n`, false);
+          }
+        } catch (jErr) {
+          if (window.executeOnPyodide) {
+            await window.executeOnPyodide(cell.source, (txt, isErr) => appendOut(txt, isErr));
+          } else {
+            throw jErr;
+          }
         }
       }
       cell.execution_count = execCounter++;

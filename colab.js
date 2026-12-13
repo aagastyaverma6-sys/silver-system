@@ -1,14 +1,21 @@
-// NebulaX v3.0 — Colab / Remote Machine BYOK Runtime & Interactive Stdin Engine
+// NebulaX v3.0 — Real Jupyter / Colab Tunnel Runtime & Built-in Browser Python (Pyodide)
 (function () {
+  const PYODIDE_CDN = 'https://cdn.jsdelivr.net/pyodide/v0.27.0/full/';
+
   const state = {
     url: localStorage.getItem('nebula_colab_url') || '',
     token: localStorage.getItem('nebula_colab_token') || '',
     useProxy: localStorage.getItem('nebula_colab_use_proxy') === 'true',
     connected: false,
     kernelId: null,
+    sessionId: null,
     ws: null,
     remoteTerminalMode: false,
-    pendingExecs: new Map()
+    remoteCwd: '',
+    pendingExecs: new Map(),
+    pyodideActive: localStorage.getItem('nebula_pyodide_active') === 'true',
+    pyodideInstance: null,
+    pyodideLoading: null
   };
 
   function getCorsProxy() {
@@ -19,10 +26,28 @@
     ).trim();
   }
 
+  function parseJupyterUrlInput(rawUrl, rawToken) {
+    let url = (rawUrl || '').trim();
+    let token = (rawToken || '').trim();
+    if (!url) return { url: '', token };
+    try {
+      const parsed = new URL(url);
+      const urlToken = parsed.searchParams.get('token');
+      if (urlToken && !token) token = urlToken;
+      parsed.searchParams.delete('token');
+      url = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    } catch {
+      url = url.replace(/\/+$/, '');
+    }
+    return { url, token };
+  }
+
   function buildUrl(path, withToken = true) {
     const base = state.url.replace(/\/+$/, '');
     const sep = path.includes('?') ? '&' : '?';
-    const raw = withToken && state.token ? `${base}${path}${sep}token=${encodeURIComponent(state.token)}` : `${base}${path}`;
+    const raw = withToken && state.token
+      ? `${base}${path}${sep}token=${encodeURIComponent(state.token)}`
+      : `${base}${path}`;
     if (state.useProxy) {
       const proxy = getCorsProxy();
       if (proxy) {
@@ -35,7 +60,11 @@
 
   function authHeaders(extra = {}) {
     const h = { ...extra };
-    if (state.token) h['Authorization'] = `token ${state.token}`;
+    // Avoid sending Authorization header through public CORS proxies if token is already in query string,
+    // since Authorization triggers stricter CORS preflights on many tunnels.
+    if (state.token && !state.useProxy) {
+      h['Authorization'] = `token ${state.token}`;
+    }
     return h;
   }
 
@@ -45,14 +74,31 @@
     const connectBtn = document.getElementById('colab-connect-btn');
     const disconnectBtn = document.getElementById('colab-disconnect-btn');
     const termToggle = document.getElementById('colab-term-mode-btn');
+    const pyodideBtn = document.getElementById('pyodide-toggle-btn');
 
     if (badge) {
-      badge.textContent = state.connected ? `Connected (${state.kernelId?.slice(0, 8) || 'kernel'})` : 'Disconnected (Local/Judge0)';
-      badge.className = `colab-pill ${state.connected ? 'connected' : 'disconnected'}`;
+      if (state.connected) {
+        badge.textContent = `Jupyter (${state.kernelId?.slice(0, 8) || 'kernel'})`;
+        badge.className = 'colab-pill connected';
+      } else if (state.pyodideActive) {
+        badge.textContent = state.pyodideInstance ? 'Browser Python Ready' : 'Browser Python (Lazy)';
+        badge.className = 'colab-pill connected';
+      } else {
+        badge.textContent = 'Disconnected (Judge0)';
+        badge.className = 'colab-pill disconnected';
+      }
     }
     if (sbPill) {
-      sbPill.textContent = state.connected ? 'Colab: ON' : 'Colab: OFF';
-      sbPill.classList.toggle('active', state.connected);
+      if (state.connected) {
+        sbPill.textContent = 'Runtime: Jupyter';
+        sbPill.classList.add('active');
+      } else if (state.pyodideActive) {
+        sbPill.textContent = 'Runtime: Pyodide';
+        sbPill.classList.add('active');
+      } else {
+        sbPill.textContent = 'Colab: OFF';
+        sbPill.classList.remove('active');
+      }
     }
     if (connectBtn) connectBtn.style.display = state.connected ? 'none' : 'inline-flex';
     if (disconnectBtn) disconnectBtn.style.display = state.connected ? 'inline-flex' : 'none';
@@ -60,6 +106,10 @@
       termToggle.disabled = !state.connected;
       termToggle.textContent = state.remoteTerminalMode ? 'Terminal: Remote Machine' : 'Terminal: Local VFS';
       termToggle.classList.toggle('accent', state.remoteTerminalMode);
+    }
+    if (pyodideBtn) {
+      pyodideBtn.textContent = state.pyodideActive ? 'Browser Python: ON' : 'Enable Browser Python (Pyodide)';
+      pyodideBtn.classList.toggle('accent', state.pyodideActive);
     }
   }
 
@@ -116,34 +166,151 @@
     return val;
   };
 
+  // --- Built-in Browser Python (Pyodide WebAssembly) ---
+  function loadPyodideScript() {
+    if (window.loadPyodide) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `${PYODIDE_CDN}pyodide.js`;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('Failed to load Pyodide from CDN.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensurePyodide(onOutput) {
+    if (state.pyodideInstance) return state.pyodideInstance;
+    if (state.pyodideLoading) return state.pyodideLoading;
+
+    state.pyodideLoading = (async () => {
+      onOutput?.('[Pyodide] Loading Python 3 WebAssembly runtime...\n', false);
+      window.printTerminal?.('[Pyodide] Loading Python 3 WebAssembly runtime (first load may take a few seconds)...', 'info');
+      await loadPyodideScript();
+      const py = await window.loadPyodide({ indexURL: PYODIDE_CDN });
+      state.pyodideInstance = py;
+      updateColabUI();
+      window.printTerminal?.('[Pyodide] Browser Python 3 ready!', 'success');
+      return py;
+    })();
+
+    try {
+      return await state.pyodideLoading;
+    } catch (e) {
+      state.pyodideLoading = null;
+      throw e;
+    }
+  }
+
+  window.executeOnPyodide = async (code, onOutput) => {
+    const py = await ensurePyodide(onOutput);
+
+    // Prepare stdin queue from #runtime-stdin if provided, else prompt() synchronously
+    const stdinBox = document.getElementById('runtime-stdin');
+    const presetLines = stdinBox && stdinBox.value ? stdinBox.value.split('\n') : [];
+    let stdinIdx = 0;
+
+    py.setStdout({
+      batched: (txt) => onOutput?.(txt + '\n', false)
+    });
+    py.setStderr({
+      batched: (txt) => onOutput?.(txt + '\n', true)
+    });
+    py.setStdin({
+      stdin: () => {
+        if (stdinIdx < presetLines.length) {
+          return presetLines[stdinIdx++];
+        }
+        const ans = window.prompt('Python input():');
+        return ans === null ? '' : ans;
+      }
+    });
+
+    try {
+      await py.loadPackagesFromImports(code);
+    } catch {
+      // Ignore optional package auto-load errors; Python execution will report if missing
+    }
+
+    const result = await py.runPythonAsync(code);
+    if (result !== undefined && result !== null) {
+      const str = typeof result.toString === 'function' ? result.toString() : String(result);
+      if (str && str !== 'None') {
+        onOutput?.(str + '\n', false);
+      }
+      if (typeof result.destroy === 'function') {
+        try { result.destroy(); } catch {}
+      }
+    }
+  };
+
+  window.toggleBrowserPython = () => {
+    state.pyodideActive = !state.pyodideActive;
+    localStorage.setItem('nebula_pyodide_active', String(state.pyodideActive));
+    updateColabUI();
+    window.showToast?.(
+      state.pyodideActive ? 'Browser Python (Pyodide) enabled' : 'Browser Python disabled',
+      'info'
+    );
+    window.printTerminal?.(
+      state.pyodideActive
+        ? '[RUNTIME] Browser Python (Pyodide WASM) enabled for .py and Cell Mode.'
+        : '[RUNTIME] Browser Python disabled (using Remote Jupyter or Judge0 CE).',
+      'info'
+    );
+  };
+
+  // --- Real Remote Jupyter / Colab Tunnel Runtime ---
+  function rejectAllPending(reason) {
+    for (const [, job] of state.pendingExecs.entries()) {
+      try { job.reject(new Error(reason)); } catch {}
+    }
+    state.pendingExecs.clear();
+  }
+
   function openKernelWebSocket(kernelId) {
     return new Promise((resolve, reject) => {
       const base = state.url.replace(/\/+$/, '').replace(/^http/i, 'ws');
-      const wsUrl = `${base}/api/kernels/${kernelId}/channels${state.token ? `?token=${encodeURIComponent(state.token)}` : ''}`;
+      const sessionId = state.sessionId || (crypto.randomUUID ? crypto.randomUUID() : `nebula_${Date.now()}`);
+      state.sessionId = sessionId;
+
+      const params = new URLSearchParams({ session_id: sessionId });
+      if (state.token) params.set('token', state.token);
+      const wsUrl = `${base}/api/kernels/${kernelId}/channels?${params.toString()}`;
+
+      let settled = false;
       const ws = new WebSocket(wsUrl);
       const timer = setTimeout(() => {
-        ws.close();
-        reject(new Error('WebSocket timeout'));
+        if (!settled) {
+          settled = true;
+          try { ws.close(); } catch {}
+          reject(new Error('WebSocket connection timeout (8s)'));
+        }
       }, 8000);
 
       ws.onopen = () => {
         clearTimeout(timer);
+        settled = true;
         state.ws = ws;
         resolve(ws);
       };
 
       ws.onerror = () => {
         clearTimeout(timer);
-        reject(new Error('WebSocket connection error'));
+        if (!settled) {
+          settled = true;
+          reject(new Error('WebSocket connection error (check wss:// / CORS / tunnel)'));
+        }
       };
 
       ws.onclose = () => {
+        clearTimeout(timer);
+        rejectAllPending('Kernel WebSocket closed');
         if (state.connected) {
           state.connected = false;
           state.remoteTerminalMode = false;
           state.ws = null;
           updateColabUI();
-          printTerminal('[COLAB] Kernel WebSocket closed.', 'warn');
+          window.printTerminal?.('[JUPYTER] Kernel WebSocket closed.', 'warn');
         }
       };
 
@@ -157,38 +324,44 @@
           const text = msg.content?.text || '';
           const isErr = msg.content?.name === 'stderr';
           if (job?.onOutput) job.onOutput(text, isErr);
-          else printTerminal(text.replace(/\n$/, ''), isErr ? 'error' : 'default');
+          else window.printTerminal?.(text.replace(/\n$/, ''), isErr ? 'error' : 'default');
         } else if (msg.msg_type === 'execute_result' || msg.msg_type === 'display_data') {
           const text = msg.content?.data?.['text/plain'] || '';
           if (text) {
             if (job?.onOutput) job.onOutput(text + '\n', false);
-            else printTerminal(text, 'success');
+            else window.printTerminal?.(text, 'success');
           }
         } else if (msg.msg_type === 'error') {
           const tb = (msg.content?.traceback || []).join('\n').replace(/\x1b\[[0-9;]*m/g, '');
-          const errText = tb || `${msg.content?.ename}: ${msg.content?.evalue}`;
+          const errText = tb || `${msg.content?.ename || 'Error'}: ${msg.content?.evalue || ''}`;
           if (job?.onOutput) job.onOutput(errText + '\n', true);
-          else printTerminal(errText, 'error');
+          else window.printTerminal?.(errText, 'error');
         } else if (msg.msg_type === 'input_request') {
           const promptStr = msg.content?.prompt || 'Input:';
           const answer = await window.promptRuntimeInput(promptStr);
-          ws.send(JSON.stringify({
-            header: {
-              msg_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-              username: 'nebula',
-              session: 'nebula-v3',
-              msg_type: 'input_reply',
-              version: '5.3'
-            },
-            parent_header: msg.header,
-            metadata: {},
-            channel: 'stdin',
-            content: { value: answer }
-          }));
+          if (ws.readyState === 1) {
+            ws.send(JSON.stringify({
+              header: {
+                msg_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+                username: 'nebula',
+                session: state.sessionId,
+                msg_type: 'input_reply',
+                version: '5.3'
+              },
+              parent_header: msg.header,
+              metadata: {},
+              channel: 'stdin',
+              content: { value: answer }
+            }));
+          }
         } else if (msg.msg_type === 'execute_reply') {
           if (job) {
             state.pendingExecs.delete(parentId);
-            job.resolve(msg.content);
+            if (msg.content?.status === 'error' && msg.content?.evalue) {
+              job.resolve(msg.content);
+            } else {
+              job.resolve(msg.content);
+            }
           }
         }
       };
@@ -200,21 +373,35 @@
     const tokenInput = document.getElementById('colab-token');
     const proxyCheck = document.getElementById('colab-use-proxy');
 
-    if (urlInput) state.url = urlInput.value.trim();
-    if (tokenInput) state.token = tokenInput.value.trim();
+    const parsed = parseJupyterUrlInput(
+      urlInput ? urlInput.value : state.url,
+      tokenInput ? tokenInput.value : state.token
+    );
+    state.url = parsed.url;
+    state.token = parsed.token;
     if (proxyCheck) state.useProxy = proxyCheck.checked;
+
+    if (urlInput) urlInput.value = state.url;
+    if (tokenInput) tokenInput.value = state.token;
 
     localStorage.setItem('nebula_colab_url', state.url);
     localStorage.setItem('nebula_colab_token', state.token);
     localStorage.setItem('nebula_colab_use_proxy', String(state.useProxy));
 
     if (!state.url) {
-      window.showToast?.('Enter Colab / Jupyter Runtime URL first', 'error');
+      window.showToast?.('Enter a Jupyter / Tunnel Server URL or enable Browser Python', 'error');
       return;
     }
 
-    printTerminal(`[COLAB] Connecting to ${state.url}${state.useProxy ? ' (via CORS proxy)' : ''}...`, 'info');
-    window.showToast?.('Connecting to Colab runtime...', 'info');
+    if (/colab\.research\.google\.com/i.test(state.url)) {
+      const msg = 'Google Colab web URLs do not expose an external API or API key. Use "Browser Python (Pyodide)" or run the Colab Tunnel Setup cell in Colab and paste the tunnel URL.';
+      window.printTerminal?.(`[JUPYTER] ${msg}`, 'warn');
+      window.showToast?.('Colab web URLs have no public API — see Terminal for real setup', 'error');
+      return;
+    }
+
+    window.printTerminal?.(`[JUPYTER] Connecting to ${state.url}${state.useProxy ? ' (REST via CORS proxy)' : ''}...`, 'info');
+    window.showToast?.('Connecting to Jupyter runtime...', 'info');
 
     try {
       const resp = await fetch(buildUrl('/api/kernels'), {
@@ -225,46 +412,51 @@
 
       if (!resp.ok) {
         const txt = await resp.text();
-        throw new Error(`HTTP ${resp.status}: ${txt.slice(0, 120)}`);
+        if (resp.status === 403) {
+          throw new Error('HTTP 403 Forbidden (Check token or start Jupyter with --ServerApp.disable_check_xsrf=True --ServerApp.allow_origin="*")');
+        }
+        throw new Error(`HTTP ${resp.status}: ${txt.slice(0, 140)}`);
       }
 
       const kernel = await resp.json();
       state.kernelId = kernel.id;
       await openKernelWebSocket(kernel.id);
       state.connected = true;
+      state.remoteCwd = '';
       updateColabUI();
-      printTerminal(`[COLAB] Connected! Kernel ID: ${kernel.id}`, 'success');
-      window.showToast?.('Colab Runtime Connected!', 'success');
+      window.printTerminal?.(`[JUPYTER] Connected! Kernel ID: ${kernel.id}`, 'success');
+      window.showToast?.('Jupyter Runtime Connected!', 'success');
     } catch (err) {
       state.connected = false;
       updateColabUI();
-      printTerminal(`[COLAB ERR] ${err.message}`, 'error');
-      printTerminal('[HINT] Ensure Colab/Jupyter server allows CORS or enable "Use Same CORS Proxy".', 'info');
-      window.showToast?.('Colab connection failed', 'error');
+      window.printTerminal?.(`[JUPYTER ERR] ${err.message}`, 'error');
+      window.printTerminal?.('[HINT] Start Jupyter with CORS enabled, or use "Browser Python (Pyodide)" for zero-setup Python.', 'info');
+      window.showToast?.('Jupyter connection failed', 'error');
     }
   };
 
   window.disconnectColab = () => {
+    rejectAllPending('Disconnected by user');
     try { state.ws?.close(); } catch {}
     state.ws = null;
     state.kernelId = null;
     state.connected = false;
     state.remoteTerminalMode = false;
     updateColabUI();
-    printTerminal('[COLAB] Disconnected. Switched back to Local/Judge0 mode.', 'info');
-    window.showToast?.('Colab disconnected', 'info');
+    window.printTerminal?.('[JUPYTER] Disconnected.', 'info');
+    window.showToast?.('Jupyter disconnected', 'info');
   };
 
   window.toggleRemoteTerminalMode = () => {
     if (!state.connected) {
-      window.showToast?.('Connect Colab runtime first', 'error');
+      window.showToast?.('Connect a Jupyter runtime first', 'error');
       return;
     }
     state.remoteTerminalMode = !state.remoteTerminalMode;
     updateColabUI();
-    printTerminal(
+    window.printTerminal?.(
       state.remoteTerminalMode
-        ? '[SHELL] Switched to REAL REMOTE MACHINE terminal! Commands now run on Colab/Jupyter host.'
+        ? '[SHELL] Switched to REAL REMOTE MACHINE terminal! Commands now run on Jupyter host.'
         : '[SHELL] Switched to Local VFS terminal.',
       'info'
     );
@@ -273,7 +465,7 @@
   window.executeOnColab = (code, onOutput) => {
     return new Promise((resolve, reject) => {
       if (!state.connected || !state.ws || state.ws.readyState !== 1) {
-        reject(new Error('Colab kernel not connected'));
+        reject(new Error('Jupyter kernel not connected'));
         return;
       }
       const msgId = crypto.randomUUID ? crypto.randomUUID() : `msg_${Date.now()}_${Math.random()}`;
@@ -283,7 +475,7 @@
         header: {
           msg_id: msgId,
           username: 'nebula',
-          session: 'nebula-v3',
+          session: state.sessionId || 'nebula-v3',
           msg_type: 'execute_request',
           version: '5.3'
         },
@@ -304,66 +496,130 @@
 
   window.runRemoteShell = async (cmd) => {
     if (!state.connected) {
-      printTerminal('[ERR] Colab runtime not connected. Open Colab Runtime sidebar to connect.', 'error');
+      window.printTerminal?.('[ERR] Jupyter runtime not connected. Open Colab / Python Runtime sidebar to connect.', 'error');
       return;
     }
-    const pyWrapper = `import subprocess, os\n_r = subprocess.run(${JSON.stringify(cmd)}, shell=True, capture_output=True, text=True)\nif _r.stdout: print(_r.stdout, end='')\nif _r.stderr: import sys; print(_r.stderr, file=sys.stderr, end='')`;
+    const cdMatch = cmd.trim().match(/^cd(?:\s+(.*))?$/);
+    if (cdMatch) {
+      const target = (cdMatch[1] || '~').trim();
+      const pyCd = `import os\nos.chdir(os.path.expanduser(${JSON.stringify(target)}))\nprint(os.getcwd())`;
+      await window.executeOnColab(pyCd, (txt, isErr) => {
+        if (!isErr) state.remoteCwd = txt.trim();
+        window.printTerminal?.(txt.replace(/\n$/, ''), isErr ? 'error' : 'info');
+      });
+      return;
+    }
+
+    const pyWrapper = `import subprocess, sys\n_r = subprocess.run(${JSON.stringify(cmd)}, shell=True, capture_output=True, text=True)\nif _r.stdout: print(_r.stdout, end='')\nif _r.stderr: print(_r.stderr, file=sys.stderr, end='')`;
     await window.executeOnColab(pyWrapper, (txt, isErr) => {
-      printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
+      window.printTerminal?.(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
     });
   };
 
   window.syncColabFiles = async (action = 'list', path = '', content = '') => {
     if (!state.connected) {
-      printTerminal('[ERR] Connect Colab runtime first.', 'error');
+      window.printTerminal?.('[ERR] Connect Jupyter runtime first.', 'error');
       return null;
     }
-    const cleanPath = path.replace(/^\/+/, '');
-    if (action === 'list') {
-      const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), { headers: authHeaders() });
-      const data = await r.json();
-      if (Array.isArray(data.content)) {
-        data.content.forEach(item => {
-          printTerminal(`${item.type === 'directory' ? '[DIR] ' : '[FILE]'} ${item.path}`, item.type === 'directory' ? 'info' : 'default');
+    const cleanPath = (path || '').replace(/^\/+/, '');
+    try {
+      if (action === 'list') {
+        const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), { headers: authHeaders() });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        if (Array.isArray(data.content)) {
+          if (!data.content.length) window.printTerminal?.('(empty directory)', 'muted');
+          data.content.forEach(item => {
+            window.printTerminal?.(`${item.type === 'directory' ? '[DIR] ' : '[FILE]'} ${item.path}`, item.type === 'directory' ? 'info' : 'default');
+          });
+        }
+        return data;
+      }
+      if (action === 'pull') {
+        const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), { headers: authHeaders() });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        let text = data.content;
+        if (data.format === 'base64' && typeof text === 'string') {
+          try { text = decodeURIComponent(escape(atob(text))); } catch {}
+        }
+        if (typeof text === 'string') {
+          window.vfsWriteFile?.(cleanPath, text);
+          window.vfsOpenFile?.(cleanPath);
+          window.printTerminal?.(`[JUPYTER] Pulled ${cleanPath} into workspace.`, 'success');
+        } else {
+          window.printTerminal?.(`[JUPYTER] ${cleanPath} is not a text file.`, 'warn');
+        }
+        return data;
+      }
+      if (action === 'push') {
+        const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ type: 'file', format: 'text', content })
         });
+        if (r.ok) window.printTerminal?.(`[JUPYTER] Pushed ${cleanPath} to remote machine.`, 'success');
+        else window.printTerminal?.(`[JUPYTER ERR] Failed to push ${cleanPath} (HTTP ${r.status})`, 'error');
       }
-      return data;
+    } catch (err) {
+      window.printTerminal?.(`[JUPYTER ERR] ${err.message}`, 'error');
     }
-    if (action === 'pull') {
-      const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), { headers: authHeaders() });
-      const data = await r.json();
-      if (typeof data.content === 'string') {
-        window.vfsWriteFile?.(cleanPath, data.content);
-        window.vfsOpenFile?.(cleanPath);
-        printTerminal(`[COLAB] Pulled ${cleanPath} into workspace.`, 'success');
-      }
-      return data;
-    }
-    if (action === 'push') {
-      const r = await fetch(buildUrl(`/api/contents/${cleanPath}`), {
-        method: 'PUT',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ type: 'file', format: 'text', content })
-      });
-      if (r.ok) printTerminal(`[COLAB] Pushed ${cleanPath} to remote machine.`, 'success');
-      else printTerminal(`[COLAB ERR] Failed to push ${cleanPath}`, 'error');
+    return null;
+  };
+
+  window.copyColabBridgeSnippet = async () => {
+    const snippet = [
+      '# Run this cell inside Google Colab to expose a real Jupyter Server via Cloudflare Tunnel:',
+      '!pip install -q jupyter_server',
+      '!wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared',
+      'import subprocess, time, re',
+      'subprocess.Popen(["jupyter", "server", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--ServerApp.allow_origin=*", "--ServerApp.disable_check_xsrf=True", "--ServerApp.token=nebula", "--allow-root"])',
+      'p = subprocess.Popen(["cloudflared", "tunnel", "--url", "http://localhost:8888"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)',
+      'for line in p.stdout:',
+      '    m = re.search(r"https://[a-z0-9-]+\\.trycloudflare\\.com", line)',
+      '    if m:',
+      '        print("NebulaX URL:", m.group(0))',
+      '        print("NebulaX Token: nebula")',
+      '        break'
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(snippet);
+      window.showToast?.('Colab Tunnel setup copied to clipboard!', 'success');
+    } catch {
+      window.printTerminal?.(snippet, 'info');
+      window.showToast?.('Colab Tunnel setup printed to Terminal', 'info');
     }
   };
 
   window.NebulaColab = {
     isConnected: () => state.connected,
+    isRemoteConnected: () => state.connected,
+    isPyodideActive: () => state.pyodideActive,
     isRemoteTerminal: () => state.connected && state.remoteTerminalMode,
+    executePython: async (code, onOutput) => {
+      if (state.connected) {
+        return window.executeOnColab(code, onOutput);
+      }
+      return window.executeOnPyodide(code, onOutput);
+    },
     saveConfig: () => {
       const urlInput = document.getElementById('colab-url');
       const tokenInput = document.getElementById('colab-token');
       const proxyCheck = document.getElementById('colab-use-proxy');
-      if (urlInput) state.url = urlInput.value.trim();
-      if (tokenInput) state.token = tokenInput.value.trim();
+      const parsed = parseJupyterUrlInput(
+        urlInput ? urlInput.value : state.url,
+        tokenInput ? tokenInput.value : state.token
+      );
+      state.url = parsed.url;
+      state.token = parsed.token;
+      if (urlInput) urlInput.value = state.url;
+      if (tokenInput) tokenInput.value = state.token;
       if (proxyCheck) state.useProxy = proxyCheck.checked;
       localStorage.setItem('nebula_colab_url', state.url);
       localStorage.setItem('nebula_colab_token', state.token);
       localStorage.setItem('nebula_colab_use_proxy', String(state.useProxy));
-      window.showToast?.('Colab BYOK config saved in browser', 'success');
+      window.showToast?.('Jupyter config saved in browser', 'success');
     }
   };
 
