@@ -1,37 +1,65 @@
-// NebulaX v3.0 — Autonomous AI Agent Panel (BYOK Gemini + Smart Tools + Self-Healing)
+// NebulaX v3.0 — Full-Fledged Autonomous Coding Agent (Plan + Batch Actions + Self-Healing + DOM Verification)
 (function () {
   let isRunning = false;
   let stopRequested = false;
   let pendingApprovalResolve = null;
+  let planCardEl = null;
 
-  const AGENT_SYSTEM_PROMPT = `You are NebulaX v3.0 Autonomous Coding Agent inside a web IDE.
-You can inspect, edit, search, run, and verify the user's workspace using tools.
-Respond with ONLY a single valid JSON object (no markdown fences, no extra text) in this exact schema:
+  const AGENT_SYSTEM_PROMPT = `You are NebulaX v3.0 Full-Fledged Autonomous Software Engineer inside a browser IDE.
+You can architect, build, debug, run, and verify complete web apps, games, dashboards, utilities, and Python/JS programs.
+
+IDE ENVIRONMENT FACTS:
+- Files live in a Virtual File System (VFS). Nested paths like "src/app.js" or "components/nav.css" work automatically.
+- Web Preview automatically bundles local <link rel="stylesheet" href="...">, <script src="...">, and local SVG <img src="...svg"> from VFS into index.html (or the active HTML file).
+- Python runs via Browser Python (Pyodide), Remote Jupyter, or Judge0. JS runs via Node/Browser JS.
+
+RESPONSE FORMAT:
+Respond with ONLY a single valid JSON object (no markdown fences, no extra commentary).
+You may return EITHER a single tool call:
 {
-  "thought": "brief reasoning about what to do next",
-  "tool": "list_files | read_file | write_file | edit_file | search_files | create_folder | delete_file | run_terminal | run_code | get_preview_logs | done",
+  "thought": "concise reasoning",
+  "tool": "tool_name",
   "args": { ... }
 }
+OR a batch of multiple sequential tool calls (great for creating/updating multiple files in one turn):
+{
+  "thought": "concise reasoning",
+  "actions": [
+    { "tool": "write_file", "args": { "path": "index.html", "content": "..." } },
+    { "tool": "write_file", "args": { "path": "src/styles.css", "content": "..." } }
+  ]
+}
 
-Tool schemas:
+AVAILABLE TOOLS:
+- set_plan: args: { "steps": [{ "label": "Scaffold HTML/CSS", "status": "done | active | pending" }] } (updates live task checklist)
 - list_files: args: {}
-- read_file: args: { "path": "src/app.js" }
-- write_file: args: { "path": "index.html", "content": "full file content here" }
-- edit_file: args: { "path": "src/app.js", "old_text": "exact snippet to replace", "new_text": "replacement snippet" }
-- search_files: args: { "query": "search term" }
+- read_file: args: { "path": "src/app.js", "start_line": 1, "end_line": 200 } (returns line-numbered content)
+- write_file: args: { "path": "index.html", "content": "complete file content" }
+- edit_file: args: { "path": "src/app.js", "old_text": "exact snippet", "new_text": "replacement", "replace_all": false }
+- multi_edit: args: { "path": "src/app.js", "edits": [{ "old_text": "...", "new_text": "..." }] }
+- search_files: args: { "query": "regex or text" }
 - create_folder: args: { "path": "src/components" }
+- rename_file: args: { "old_path": "a.js", "new_path": "b.js" }
 - delete_file: args: { "path": "old.js" }
-- run_terminal: args: { "command": "ls -la" } (supports node <file.js>, python <file.py>, js <code>, or !<cmd> on remote)
-- run_code: args: { "path": "index.html" } (opens file and triggers IDE Run / Live Web Preview)
-- get_preview_logs: args: {} (returns Web Preview console logs/errors and Runtime output)
-- done: args: { "summary": "concise summary of what was completed and verified" }
+- run_terminal: args: { "command": "node src/app.js" } (supports ls, cat, node <file>, python <file>, js <code>, py <code>)
+- run_code: args: { "path": "index.html" } (opens file and runs Web Preview or Python/Judge0 runtime)
+- get_preview_state: args: {} (returns Web Preview console logs, JS errors, DOM title, rendered text, and element counts)
+- done: args: { "summary": "concise summary of what was built/fixed and verified" }
 
-Best practices:
-- Prefer edit_file for targeted changes to existing files; use write_file for new files or full rewrites.
-- After building or editing web apps, use run_code and get_preview_logs to verify there are no runtime errors.
-- Finish with "done" once the user's goal is complete and verified.`;
+ENGINEERING RULES:
+1. For complex tasks, start with set_plan (you can batch set_plan + initial file writes together!).
+2. Build complete, polished, responsive, production-quality code — never leave TODOs or placeholders.
+3. After building or modifying code, ALWAYS run it (run_code or run_terminal) and check get_preview_state to verify zero errors and non-empty rendered UI. If any error appears, fix it before calling "done".
+4. Finish with "done" once verified.`;
 
-  function appendAgentCard(kind, title, body = '') {
+  function setStatusBadge(text, running = false) {
+    const badge = document.getElementById('agent-status-badge');
+    if (!badge) return;
+    badge.textContent = text;
+    badge.classList.toggle('running', running);
+  }
+
+  function appendAgentCard(kind, title, body = '', files = []) {
     const log = document.getElementById('agent-log');
     if (!log) return null;
     const card = document.createElement('div');
@@ -49,9 +77,51 @@ Best practices:
       card.appendChild(bodyEl);
     }
 
+    if (files.length) {
+      const linkWrap = document.createElement('div');
+      files.forEach(path => {
+        const btn = document.createElement('button');
+        btn.className = 'agent-file-link';
+        btn.textContent = path;
+        btn.title = `Open ${path} in editor`;
+        btn.onclick = () => window.vfsOpenFile?.(path);
+        linkWrap.appendChild(btn);
+      });
+      card.appendChild(linkWrap);
+    }
+
     log.appendChild(card);
     log.scrollTop = log.scrollHeight;
     return card;
+  }
+
+  function renderPlanCard(steps = []) {
+    const log = document.getElementById('agent-log');
+    if (!log || !Array.isArray(steps)) return;
+    if (!planCardEl || !planCardEl.isConnected) {
+      planCardEl = document.createElement('div');
+      planCardEl.className = 'agent-card agent-info';
+      log.appendChild(planCardEl);
+    }
+    planCardEl.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'agent-card-head';
+    const doneCount = steps.filter(s => s.status === 'done').length;
+    head.textContent = `Execution Plan (${doneCount}/${steps.length})`;
+    planCardEl.appendChild(head);
+
+    const ul = document.createElement('ul');
+    ul.className = 'agent-plan-list';
+    steps.forEach(s => {
+      const li = document.createElement('li');
+      const st = s.status || 'pending';
+      li.className = `agent-plan-item ${st}`;
+      const marker = st === 'done' ? '✓' : st === 'active' ? '▸' : '○';
+      li.textContent = `${marker} ${s.label || ''}`;
+      ul.appendChild(li);
+    });
+    planCardEl.appendChild(ul);
+    log.scrollTop = log.scrollHeight;
   }
 
   function extractJson(text) {
@@ -61,8 +131,6 @@ Best practices:
       .replace(/\s*```$/i, '')
       .trim();
     try { return JSON.parse(cleaned); } catch {}
-
-    // Find balanced outer JSON object
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start !== -1 && end > start) {
@@ -90,37 +158,101 @@ Best practices:
     if (pendingApprovalResolve) pendingApprovalResolve(ok);
   };
 
-  async function executeTool(tool, args = {}) {
+  function fuzzyReplace(content, oldText, newText, replaceAll = false) {
+    if (content.includes(oldText)) {
+      return { ok: true, result: replaceAll ? content.split(oldText).join(newText) : content.replace(oldText, newText) };
+    }
+    // Fallback: match ignoring trailing whitespace per line
+    const normLines = (s) => s.split('\n').map(l => l.replace(/[ \t]+$/g, '')).join('\n');
+    const normContent = normLines(content);
+    const normOld = normLines(oldText);
+    const idx = normContent.indexOf(normOld);
+    if (idx === -1) return { ok: false, result: content };
+    const beforeLines = normContent.slice(0, idx).split('\n').length - 1;
+    const oldLineCount = normOld.split('\n').length;
+    const origLines = content.split('\n');
+    origLines.splice(beforeLines, oldLineCount, ...newText.split('\n'));
+    return { ok: true, result: origLines.join('\n') };
+  }
+
+  function refreshPreviewIfOpen(path) {
+    if (/\.(html?|css|js|svg|md)$/i.test(path || '')) {
+      const panel = document.getElementById('preview-panel');
+      if (panel && !panel.classList.contains('preview-hidden')) {
+        window.renderHtmlPreview?.(false);
+      }
+    }
+  }
+
+  function getPreviewStateReport() {
+    const previewLogs = Array.isArray(window.__nebulaPreviewLogs) ? window.__nebulaPreviewLogs : [];
+    const outEl = document.getElementById('output-content');
+    const runtimeText = outEl ? outEl.innerText.trim() : '';
+
+    let domSummary = '(preview iframe unavailable)';
+    try {
+      const iframe = document.getElementById('web-viewer');
+      const doc = iframe?.contentDocument;
+      if (doc && doc.body) {
+        const title = doc.title || '(no title)';
+        const text = (doc.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+        const elemCount = doc.body.querySelectorAll('*').length;
+        const canvasCount = doc.body.querySelectorAll('canvas,svg').length;
+        domSummary = `Title: ${title} | Elements: ${elemCount} | Canvas/SVG: ${canvasCount}\nVisible Text: ${text || '(empty)'}`;
+      }
+    } catch (e) {
+      domSummary = `(DOM inspect error: ${e.message})`;
+    }
+
+    return [
+      '=== WEB PREVIEW DOM ===',
+      domSummary,
+      '',
+      '=== PREVIEW CONSOLE & ERRORS ===',
+      previewLogs.length ? previewLogs.join('\n') : '(no console logs/errors)',
+      '',
+      '=== RUNTIME OUTPUT ===',
+      runtimeText ? runtimeText.slice(-1200) : '(empty)'
+    ].join('\n');
+  }
+
+  async function executeSingleTool(tool, args = {}) {
     const files = window.getWorkspaceFiles ? window.getWorkspaceFiles() : [];
     const activeName = window.getActiveFileName ? window.getActiveFileName() : '';
     const getLiveContent = (f) => (f.name === activeName && window.editor ? window.editor.getValue() : (f.content || ''));
 
     switch (tool) {
+      case 'set_plan': {
+        renderPlanCard(args.steps || []);
+        return `Plan updated (${(args.steps || []).length} steps).`;
+      }
+
       case 'list_files':
-        return files.map(f => `${f.isFolder ? '[DIR] ' : ''}${f.name} (${getLiveContent(f).length} bytes)`).join('\n') || '(empty)';
+        return files.map(f => {
+          if (f.isFolder) return `[DIR] ${f.name}/`;
+          const c = getLiveContent(f);
+          return `${f.name} (${c.length} bytes, ${c.split('\n').length} lines)`;
+        }).join('\n') || '(empty)';
 
       case 'read_file': {
         const f = files.find(x => x.name === args.path && !x.isFolder);
         if (!f) return `Error: File '${args.path}' not found.`;
-        const content = getLiveContent(f);
-        if (content.length > 8000) {
-          return content.slice(0, 8000) + `\n... (truncated ${content.length - 8000} chars)`;
-        }
-        return content;
+        const lines = getLiveContent(f).split('\n');
+        const start = Math.max(1, Number(args.start_line) || 1);
+        const end = Math.min(lines.length, Number(args.end_line) || Math.min(lines.length, start + 249));
+        const numbered = lines.slice(start - 1, end).map((l, i) => `${start + i} | ${l}`).join('\n');
+        const suffix = end < lines.length ? `\n... (${lines.length - end} more lines)` : '';
+        return numbered + suffix;
       }
 
       case 'write_file': {
         if (!args.path) return 'Error: Missing path.';
+        const cleanPath = String(args.path).replace(/^\/+/, '');
         const content = String(args.content ?? '');
-        window.vfsWriteFile?.(args.path, content);
-        window.vfsOpenFile?.(args.path);
-        if (/\.(html?|css|js)$/i.test(args.path)) {
-          const panel = document.getElementById('preview-panel');
-          if (panel && !panel.classList.contains('preview-hidden')) {
-            window.renderHtmlPreview?.(false);
-          }
-        }
-        return `Wrote ${content.length} chars to ${args.path}`;
+        window.vfsWriteFile?.(cleanPath, content);
+        window.vfsOpenFile?.(cleanPath);
+        refreshPreviewIfOpen(cleanPath);
+        return `Wrote ${content.length} chars (${content.split('\n').length} lines) to ${cleanPath}`;
       }
 
       case 'edit_file': {
@@ -131,39 +263,57 @@ Best practices:
         const oldText = String(args.old_text ?? '');
         const newText = String(args.new_text ?? '');
         if (!oldText) return 'Error: old_text is required.';
-        if (!current.includes(oldText)) {
-          return `Error: old_text not found in ${args.path}. Use read_file to verify exact text.`;
-        }
-        const updated = current.replace(oldText, newText);
-        window.vfsWriteFile?.(args.path, updated);
+        const res = fuzzyReplace(current, oldText, newText, !!args.replace_all);
+        if (!res.ok) return `Error: old_text not found in ${args.path}. Use read_file to check exact lines.`;
+        window.vfsWriteFile?.(args.path, res.result);
         window.vfsOpenFile?.(args.path);
-        if (/\.(html?|css|js)$/i.test(args.path)) {
-          const panel = document.getElementById('preview-panel');
-          if (panel && !panel.classList.contains('preview-hidden')) {
-            window.renderHtmlPreview?.(false);
-          }
+        refreshPreviewIfOpen(args.path);
+        return `Edited ${args.path} (${res.result.split('\n').length} lines).`;
+      }
+
+      case 'multi_edit': {
+        if (!args.path || !Array.isArray(args.edits)) return 'Error: path and edits[] required.';
+        const f = files.find(x => x.name === args.path && !x.isFolder);
+        if (!f) return `Error: File '${args.path}' not found.`;
+        let content = getLiveContent(f);
+        let applied = 0;
+        for (const ed of args.edits) {
+          const res = fuzzyReplace(content, String(ed.old_text ?? ''), String(ed.new_text ?? ''), !!ed.replace_all);
+          if (!res.ok) return `Error: edit #${applied + 1} failed — old_text not found in ${args.path}.`;
+          content = res.result;
+          applied++;
         }
-        return `Updated ${args.path} (${updated.length} chars total).`;
+        window.vfsWriteFile?.(args.path, content);
+        window.vfsOpenFile?.(args.path);
+        refreshPreviewIfOpen(args.path);
+        return `Applied ${applied} edits to ${args.path}.`;
       }
 
       case 'search_files': {
-        const q = String(args.query || '').toLowerCase();
+        const q = String(args.query || '');
         if (!q) return 'Error: Missing query.';
+        let re = null;
+        try { re = new RegExp(q, 'i'); } catch { re = null; }
         const hits = [];
         files.filter(f => !f.isFolder).forEach(f => {
           getLiveContent(f).split('\n').forEach((line, idx) => {
-            if (line.toLowerCase().includes(q)) {
-              hits.push(`${f.name}:${idx + 1}: ${line.trim()}`);
-            }
+            const matched = re ? re.test(line) : line.toLowerCase().includes(q.toLowerCase());
+            if (matched) hits.push(`${f.name}:${idx + 1}: ${line.trim()}`);
           });
         });
-        return hits.length ? hits.slice(0, 40).join('\n') : '(no matches)';
+        return hits.length ? hits.slice(0, 50).join('\n') : '(no matches)';
       }
 
       case 'create_folder': {
         if (!args.path) return 'Error: Missing path.';
         window.vfsCreateFolder?.(String(args.path).replace(/^\/+|\/+$/g, ''));
         return `Created folder ${args.path}`;
+      }
+
+      case 'rename_file': {
+        if (!args.old_path || !args.new_path) return 'Error: old_path and new_path required.';
+        const ok = window.vfsRenamePath?.(args.old_path, args.new_path);
+        return ok ? `Renamed ${args.old_path} -> ${args.new_path}` : `File '${args.old_path}' not found.`;
       }
 
       case 'delete_file': {
@@ -184,27 +334,26 @@ Best practices:
       case 'run_code': {
         if (args.path) window.vfsOpenFile?.(args.path);
         document.getElementById('run-btn-main')?.click();
-        await new Promise(r => setTimeout(r, 450));
-        const logs = Array.isArray(window.__nebulaPreviewLogs) ? window.__nebulaPreviewLogs : [];
-        return `Triggered Run on ${args.path || window.getActiveFileName?.() || 'active file'}.${logs.length ? '\nPreview logs:\n' + logs.slice(-10).join('\n') : ''}`;
+        await new Promise(r => setTimeout(r, 650));
+        return `Triggered Run on ${args.path || window.getActiveFileName?.() || 'active file'}.\n${getPreviewStateReport()}`;
       }
 
-      case 'get_preview_logs': {
-        const previewLogs = Array.isArray(window.__nebulaPreviewLogs) ? window.__nebulaPreviewLogs : [];
-        const outEl = document.getElementById('output-content');
-        const runtimeText = outEl ? outEl.innerText.trim() : '';
-        return [
-          'Preview Console:',
-          previewLogs.length ? previewLogs.join('\n') : '(empty)',
-          '',
-          'Runtime Output:',
-          runtimeText ? runtimeText.slice(-1500) : '(empty)'
-        ].join('\n');
-      }
+      case 'get_preview_state':
+      case 'get_preview_logs':
+        return getPreviewStateReport();
 
       default:
         return `Unknown tool: ${tool}`;
     }
+  }
+
+  async function askWithRetry(prompt) {
+    let raw = await window.ask(prompt);
+    if (!raw && !stopRequested) {
+      await new Promise(r => setTimeout(r, 1200));
+      raw = await window.ask(prompt);
+    }
+    return raw;
   }
 
   function updateAgentButtons() {
@@ -217,12 +366,16 @@ Best practices:
   window.stopAIAgent = () => {
     stopRequested = true;
     if (pendingApprovalResolve) pendingApprovalResolve(false);
+    setStatusBadge('STOPPED', false);
     appendAgentCard('warn', 'Agent stopped by user');
   };
 
   window.clearAgentLog = () => {
+    planCardEl = null;
     const log = document.getElementById('agent-log');
-    if (log) log.innerHTML = '<div class="agent-card agent-info"><div class="agent-card-head">NebulaX v3.0 Agent Ready</div><div class="agent-card-body">Give me a goal — I can read/write/patch files, search code, run terminal commands, and inspect Web Preview errors.</div></div>';
+    if (log) {
+      log.innerHTML = '<div class="agent-card agent-info"><div class="agent-card-head">NebulaX v3.0 Full-Fledged Agent</div><div class="agent-card-body">Tell me anything to build or fix — I can plan tasks, scaffold multi-file apps, patch code, run terminal/Python/JS, and inspect the live Web Preview DOM &amp; console to verify my work.</div></div>';
+    }
   };
 
   window.runAIAgent = async (presetGoal = '') => {
@@ -242,7 +395,9 @@ Best practices:
 
     isRunning = true;
     stopRequested = false;
+    planCardEl = null;
     updateAgentButtons();
+    setStatusBadge('RUNNING', true);
 
     appendAgentCard('user', 'Goal', goal);
 
@@ -251,24 +406,24 @@ Best practices:
     const scratchpad = [
       `User Goal: ${goal}`,
       `Active File: ${window.getActiveFileName?.() || 'none'}`,
-      `Workspace Files: ${files.map(f => f.name).join(', ')}`
+      `Workspace Files:\n${files.map(f => `- ${f.name}${f.isFolder ? '/' : ` (${(f.content || '').length} bytes)`}`).join('\n')}`
     ];
 
-    const MAX_STEPS = 14;
+    const MAX_STEPS = 25;
     let parseRetries = 0;
 
     try {
       for (let step = 1; step <= MAX_STEPS; step++) {
         if (stopRequested) break;
+        setStatusBadge(`STEP ${step}/${MAX_STEPS}`, true);
 
         const statusCard = appendAgentCard('thinking', `Step ${step}/${MAX_STEPS}: Thinking...`);
-        // Keep initial context + most recent 10 steps to avoid unbounded prompt growth
-        const historySlice = scratchpad.length > 13
-          ? [...scratchpad.slice(0, 3), '... (earlier steps omitted) ...', ...scratchpad.slice(-10)]
+        const historySlice = scratchpad.length > 16
+          ? [...scratchpad.slice(0, 3), '... (earlier steps omitted) ...', ...scratchpad.slice(-13)]
           : scratchpad;
 
-        const prompt = `${AGENT_SYSTEM_PROMPT}\n\n--- CONTEXT & HISTORY ---\n${historySlice.join('\n\n')}\n\nRespond with the next JSON action:`;
-        const raw = await window.ask(prompt);
+        const prompt = `${AGENT_SYSTEM_PROMPT}\n\n--- CONTEXT & HISTORY ---\n${historySlice.join('\n\n')}\n\nRespond with the next JSON action(s):`;
+        const raw = await askWithRetry(prompt);
         if (statusCard) statusCard.remove();
 
         if (stopRequested) break;
@@ -277,12 +432,16 @@ Best practices:
           break;
         }
 
-        const action = extractJson(raw);
-        if (!action || !action.tool) {
+        const parsed = extractJson(raw);
+        const actionsList = Array.isArray(parsed?.actions)
+          ? parsed.actions
+          : (parsed?.tool ? [{ tool: parsed.tool, args: parsed.args || {} }] : null);
+
+        if (!parsed || !actionsList || !actionsList.length) {
           parseRetries++;
           if (parseRetries <= 2) {
             appendAgentCard('warn', `Step ${step}: Invalid JSON, retrying...`);
-            scratchpad.push(`System Warning: Your previous response was not valid JSON (${raw.slice(0, 120)}). Respond with ONLY a single valid JSON object matching the schema.`);
+            scratchpad.push(`System Warning: Your previous response was not valid JSON (${raw.slice(0, 140)}). Respond with ONLY a single valid JSON object matching the schema.`);
             continue;
           }
           appendAgentCard('error', 'Parse Error', raw.slice(0, 300));
@@ -290,41 +449,58 @@ Best practices:
         }
         parseRetries = 0;
 
-        if (action.tool === 'done') {
-          appendAgentCard('done', 'Completed', action.args?.summary || 'Task finished.');
-          window.showToast?.('AI Agent finished task!', 'success');
-          break;
-        }
+        // Check if done is in the batch
+        const doneAction = actionsList.find(a => a.tool === 'done');
+        const workActions = actionsList.filter(a => a.tool !== 'done');
 
-        const mutatingTools = ['write_file', 'edit_file', 'create_folder', 'delete_file', 'run_terminal', 'run_code'];
-        const needsApproval = !autoApprove && mutatingTools.includes(action.tool);
-        if (needsApproval) {
-          const approved = await waitForApproval(action.tool, action.args || {});
-          if (!approved) {
-            appendAgentCard('warn', `Skipped ${action.tool}`);
-            scratchpad.push(`Step ${step}: User skipped ${action.tool}.`);
-            continue;
+        const mutatingTools = ['write_file', 'edit_file', 'multi_edit', 'create_folder', 'rename_file', 'delete_file', 'run_terminal', 'run_code'];
+        const stepResults = [];
+        const touchedFiles = [];
+
+        for (const act of workActions) {
+          if (stopRequested) break;
+          const tName = act.tool;
+          const tArgs = act.args || {};
+
+          if (!autoApprove && mutatingTools.includes(tName)) {
+            const approved = await waitForApproval(tName, tArgs);
+            if (!approved) {
+              stepResults.push(`${tName}: skipped by user`);
+              continue;
+            }
+          }
+
+          const res = await executeSingleTool(tName, tArgs);
+          stepResults.push(`[${tName}${tArgs.path ? ` ${tArgs.path}` : ''}] ${res}`);
+          if (['write_file', 'edit_file', 'multi_edit'].includes(tName) && tArgs.path) {
+            if (!touchedFiles.includes(tArgs.path)) touchedFiles.push(tArgs.path);
           }
         }
 
-        const targetInfo = action.args?.path || action.args?.command || action.args?.query || '';
-        const stepTitle = targetInfo ? `Step ${step}: ${action.tool} (${String(targetInfo).slice(0, 36)})` : `Step ${step}: ${action.tool}`;
-        const stepCard = appendAgentCard('step', stepTitle, action.thought || '');
-        const result = await executeTool(action.tool, action.args || {});
-        if (stepCard) {
-          const resDiv = document.createElement('div');
-          resDiv.className = 'agent-step-result';
-          resDiv.textContent = String(result).slice(0, 420);
-          stepCard.appendChild(resDiv);
+        if (workActions.length) {
+          const titleTools = workActions.map(a => a.tool).join(' + ');
+          const stepCard = appendAgentCard('step', `Step ${step}: ${titleTools}`, parsed.thought || '', touchedFiles);
+          if (stepCard) {
+            const resDiv = document.createElement('div');
+            resDiv.className = 'agent-step-result';
+            resDiv.textContent = stepResults.join('\n').slice(0, 500);
+            stepCard.appendChild(resDiv);
+          }
+          scratchpad.push(`Step ${step} (${titleTools}):\n${stepResults.join('\n').slice(0, 2600)}`);
         }
 
-        scratchpad.push(`Step ${step} (${action.tool} ${JSON.stringify(action.args || {})}):\nResult:\n${String(result).slice(0, 1800)}`);
+        if (doneAction) {
+          appendAgentCard('done', 'Completed', doneAction.args?.summary || 'Task finished.', touchedFiles);
+          window.showToast?.('AI Agent finished task!', 'success');
+          break;
+        }
       }
     } catch (err) {
       appendAgentCard('error', 'Agent Failed', err?.message || 'Unknown error');
     } finally {
       isRunning = false;
       updateAgentButtons();
+      setStatusBadge('READY', false);
     }
   };
 

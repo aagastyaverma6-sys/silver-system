@@ -1491,5 +1491,66 @@ body.zen-mode .status-bar {
   gap: 6px;
 }
 
+.agent-status-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.agent-status-badge.running {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.agent-plan-list {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.agent-plan-item {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agent-plan-item.done {
+  color: var(--success);
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+.agent-plan-item.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.agent-file-link {
+  display: inline-block;
+  margin-top: 4px;
+  margin-right: 4px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(88, 166, 255, 0.35);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.agent-file-link:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
 
 
