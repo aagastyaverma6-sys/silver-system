@@ -41,7 +41,7 @@ window.ask = async (prompt) => {
 
       if (!r.ok) {
         const details = await r.text();
-        printTerminal(`[ERR] AI request failed via ${endpoint.label} (${r.status}).`, 'error');
+        printTerminal(`[ERR] AI request failed for model "${model}" via ${endpoint.label} (${r.status}).`, 'error');
         if (r.status === 400 || r.status === 401 || r.status === 403) {
           printTerminal('[HINT] Check API key or set an AI proxy URL in AI Copilot.', 'info');
         }
