@@ -224,6 +224,25 @@ function initAIControls() {
     };
   }
 
+  const modelSelects = [
+    document.getElementById('ai-model-select'),
+    document.getElementById('agent-model-select')
+  ].filter(Boolean);
+  const savedModel = sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-2.5-flash';
+  modelSelects.forEach(sel => {
+    sel.value = savedModel;
+    sel.addEventListener('change', (e) => {
+      const next = e.target.value;
+      sessionStorage.setItem('nebula_ai_model', next);
+      localStorage.setItem('nebula_ai_model', next);
+      modelSelects.forEach(other => {
+        if (other !== e.target) other.value = next;
+      });
+      printTerminal(`[AI] Model switched to ${next}`, 'info');
+      window.showToast?.(`Model: ${next}`, 'info');
+    });
+  });
+
   const chatInput = document.getElementById('ai-chat-input');
   if (chatInput) {
     chatInput.addEventListener('keydown', (e) => {
