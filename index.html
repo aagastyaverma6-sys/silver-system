@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en" data-theme="nebula-midnight">
+<head>
+  <meta name="google-site-verification" content="G7EXUlAFeLqpuGtvmWXt_bCI8qYss2ty7iWklJkdmww" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NebulaX v3.0 | Pro Cloud IDE</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%25%27 stop-color=%27%2358a6ff%27/%3E%3Cstop offset=%27100%25%27 stop-color=%27%23a371f7%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0e14%27/%3E%3Cpath d=%27M18 46V18l28 28V18%27 stroke=%27url(%23g)%27 stroke-width=%277%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 fill=%27none%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="vs/loader.js"></script>
+</head>
+<body>
+  <!-- Top Titlebar & Command Center -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <div class="brand">
+        <div class="brand-logo">N</div>
+        <span class="brand-name">NEBULA<span class="brand-x">X</span></span>
+        <span class="version-badge">v3.0</span>
+      </div>
+      <div class="tb-quick-actions">
+        <button class="icon-btn" onclick="window.createNewFilePrompt()" title="New File (Alt+N)" data-icon="filePlus" data-size="15"></button>
+        <button class="icon-btn" onclick="window.saveWorkspace()" title="Save Workspace (Ctrl+S)" data-icon="save" data-size="15"></button>
+        <button class="icon-btn" onclick="window.runToolById('format-document')" title="Format Document (Shift+Alt+F)" data-icon="format" data-size="15"></button>
+      </div>
+    </div>
+
+    <div class="tb-center">
+      <button class="cmd-center-btn" onclick="window.openCommandPalette('>')" title="Command Palette (Ctrl+Shift+P / F1)">
+        <span data-icon="search" data-size="14"></span>
+        <span>Search files or run commands...</span>
+        <kbd class="nx-kbd">Ctrl+Shift+P</kbd>
+      </button>
+    </div>
+
+    <div class="tb-right">
+      <select id="lang-select" class="nx-select" title="Runtime Target">
+        <option value="html">Web (HTML / CSS / JS)</option>
+        <optgroup label="Popular">
+          <option value="71">Python 3.8</option>
+          <option value="63">Node.js 12</option>
+          <option value="54">C++ (GCC 9.2)</option>
+          <option value="62">Java 13</option>
+          <option value="73">Rust 1.40</option>
+        </optgroup>
+        <optgroup label="Systems & Full Stack">
+          <option value="50">C (GCC 9.2)</option>
+          <option value="51">C# (Mono)</option>
+          <option value="60">Go 1.13</option>
+          <option value="68">PHP 7.4</option>
+          <option value="72">Ruby 2.7</option>
+          <option value="74">TypeScript 3.7</option>
+        </optgroup>
+        <optgroup label="Data & Legacy">
+          <option value="80">R 4.0</option>
+          <option value="78">SQLite 3</option>
+          <option value="45">Assembly (NASM)</option>
+          <option value="47">Basic (FBC)</option>
+          <option value="59">Fortran</option>
+        </optgroup>
+      </select>
+
+      <button id="run-btn-main" class="btn-run" title="Deploy & Run (F5 / Ctrl+Enter)">
+        <span data-icon="play" data-size="14"></span>
+        <span>Run</span>
+      </button>
+
+      <div class="tb-layout-btns">
+        <button class="icon-btn" onclick="window.toggleSidebar()" title="Toggle Sidebar (Ctrl+B)" data-icon="sidebar" data-size="16"></button>
+        <button class="icon-btn" onclick="window.toggleTerminalPanel()" title="Toggle Terminal (Ctrl+J)" data-icon="panelBottom" data-size="16"></button>
+        <button class="icon-btn" onclick="window.togglePreview()" title="Toggle Live Preview (Ctrl+\)" data-icon="preview" data-size="16"></button>
+        <button class="icon-btn" onclick="window.toggleZenMode()" title="Zen Mode (Alt+Z)" data-icon="zen" data-size="16"></button>
+        <button class="icon-btn" onclick="window.openShortcutsModal()" title="Keyboard Shortcuts (Alt+K)" data-icon="keyboard" data-size="16"></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workbench -->
+  <div class="workbench">
+    <!-- Left Activity Bar -->
+    <aside class="activity-bar">
+      <div class="activity-top">
+        <button class="activity-btn active" data-view="explorer" onclick="window.switchSidebarView('explorer')" title="Explorer (Ctrl+Shift+E)" data-icon="explorer" data-size="20"></button>
+        <button class="activity-btn" data-view="search" onclick="window.switchSidebarView('search')" title="Search Files (Ctrl+Shift+F)" data-icon="search" data-size="20"></button>
+        <button class="activity-btn" data-view="ai" onclick="window.switchSidebarView('ai')" title="AI Copilot (Ctrl+Shift+A)" data-icon="ai" data-size="20"></button>
+        <button class="activity-btn" data-view="agent" onclick="window.switchSidebarView('agent')" title="Autonomous AI Agent (Ctrl+Shift+Y)" data-icon="bot" data-size="20"></button>
+        <button class="activity-btn" data-view="colab" onclick="window.switchSidebarView('colab')" title="Colab / Remote Runtime (BYOK)" data-icon="cloud" data-size="20"></button>
+        <button class="activity-btn" data-view="tools" onclick="window.switchSidebarView('tools')" title="Power Tools (Ctrl+Shift+X)" data-icon="tools" data-size="20"></button>
+      </div>
+      <div class="activity-bottom">
+        <button class="activity-btn" onclick="window.openShortcutsModal()" title="Keyboard Shortcuts (Alt+K)" data-icon="keyboard" data-size="20"></button>
+        <button class="activity-btn" onclick="window.openSettingsModal()" title="Settings & Themes (Ctrl+,)" data-icon="settings" data-size="20"></button>
+      </div>
+    </aside>
+
+    <!-- Collapsible Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <!-- Explorer View -->
+      <section id="view-explorer" class="sidebar-view active">
+        <div class="sidebar-header">
+          <span>EXPLORER</span>
+          <div class="sidebar-actions">
+            <button class="icon-btn-sm" onclick="window.createNewFilePrompt()" title="New File (Alt+N)" data-icon="filePlus" data-size="14"></button>
+            <button class="icon-btn-sm" onclick="window.createNewFolderPrompt()" title="New Folder (Alt+Shift+N)" data-icon="folderPlus" data-size="14"></button>
+            <label class="icon-btn-sm" title="Import Local Files" data-icon="upload" data-size="14" style="cursor:pointer;">
+              <input id="upload-file-input" type="file" multiple hidden />
+            </label>
+            <button class="icon-btn-sm" onclick="window.runToolById('export-active-file')" title="Export Active File" data-icon="download" data-size="14"></button>
+          </div>
+        </div>
+        <div id="file-tree" class="file-tree"></div>
+      </section>
+
+      <!-- Global Search View -->
+      <section id="view-search" class="sidebar-view">
+        <div class="sidebar-header"><span>SEARCH</span></div>
+        <div class="sidebar-pad">
+          <input id="global-search-input" class="nx-input" placeholder="Search across workspace..." />
+        </div>
+        <div id="global-search-results" class="search-results">
+          <div class="nx-empty-state">Type to search across all workspace files</div>
+        </div>
+      </section>
+
+      <!-- AI Copilot View -->
+      <section id="view-ai" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>AI COPILOT</span>
+          <button class="icon-btn-sm" onclick="window.openPromptLibrary()" title="Prompt Library (Alt+P)" data-icon="book" data-size="14"></button>
+        </div>
+        <div class="sidebar-pad ai-sidebar-body">
+          <div class="ai-auth-box">
+            <div class="ai-input-row">
+              <input id="ai-key" class="nx-input" type="password" placeholder="Gemini API Key" />
+              <button id="save-key" class="nx-btn-sm" data-icon="key" data-size="13" title="Save API Key"></button>
+            </div>
+            <div class="ai-input-row">
+              <input id="ai-proxy" class="nx-input" type="text" placeholder="Optional CORS Proxy URL" />
+              <button id="save-proxy" class="nx-btn-sm" data-icon="check" data-size="13" title="Save Proxy"></button>
+            </div>
+          </div>
+
+          <div class="ai-actions-grid">
+            <button class="ai-action-btn accent" onclick="window.fixCodeWithAI()" title="Ctrl+Shift+G">
+              <span data-icon="sparkles" data-size="14"></span><span>Ghost Fix</span>
+            </button>
+            <button class="ai-action-btn" onclick="window.runToolById('ai-explain')" title="Ctrl+Shift+I">
+              <span data-icon="ai" data-size="14"></span><span>Explain</span>
+            </button>
+            <button class="ai-action-btn" onclick="window.runToolById('ai-optimize')" title="Ctrl+Shift+O">
+              <span data-icon="zap" data-size="14"></span><span>Optimize</span>
+            </button>
+            <button class="ai-action-btn" onclick="window.generateTestsWithAI()" title="Ctrl+Shift+T">
+              <span data-icon="bug" data-size="14"></span><span>Gen Tests</span>
+            </button>
+            <button class="ai-action-btn" onclick="window.summarizeCodeWithAI()" title="Ctrl+Shift+M">
+              <span data-icon="info" data-size="14"></span><span>Summarize</span>
+            </button>
+            <button class="ai-action-btn" onclick="window.runToolById('ai-security')">
+              <span data-icon="shield" data-size="14"></span><span>Security</span>
+            </button>
+          </div>
+
+          <div class="ai-chat-wrap">
+            <div id="ai-chat-log" class="ai-chat-log">
+              <div class="ai-msg ai-msg-assistant">NebulaX v3 AI Copilot ready. Ask anything about your active file!</div>
+            </div>
+            <div class="ai-chat-input-row">
+              <input id="ai-chat-input" class="nx-input" placeholder="Ask AI about active file..." />
+              <button class="nx-btn-sm accent" onclick="window.sendAIChat()" data-icon="send" data-size="13" title="Send"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Autonomous AI Agent View -->
+      <section id="view-agent" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>AI AGENT (BYOK)</span>
+          <div class="sidebar-actions">
+            <button class="icon-btn-sm" onclick="window.switchSidebarView('ai')" title="Configure Gemini Key & Proxy" data-icon="key" data-size="13"></button>
+            <button class="icon-btn-sm" onclick="window.clearAgentLog()" title="Clear Agent Log" data-icon="trash" data-size="13"></button>
+          </div>
+        </div>
+        <div class="sidebar-pad agent-body">
+          <div class="agent-presets">
+            <button class="agent-chip" onclick="window.runAIAgent('Build a sleek interactive Todo app in index.html and run it')">Todo App</button>
+            <button class="agent-chip" onclick="window.runAIAgent('Audit active file for bugs, fix them, and test it')">Fix &amp; Test</button>
+            <button class="agent-chip" onclick="window.runAIAgent('Summarize all files in this workspace')">Inspect Repo</button>
+          </div>
+
+          <div id="agent-log" class="agent-log">
+            <div class="agent-card agent-info">
+              <div class="agent-card-head">NebulaX v3.0 Agent Ready</div>
+              <div class="agent-card-body">Give me a goal — I can read/write files, run terminal commands, and test code using your BYOK Gemini key + CORS proxy.</div>
+            </div>
+          </div>
+
+          <div id="agent-approval-bar" class="agent-approval-bar" style="display:none;">
+            <span id="agent-approval-desc">Approve action?</span>
+            <div class="colab-btn-row">
+              <button class="nx-btn-sm success" onclick="window.resolveAgentApproval(true)">Approve</button>
+              <button class="nx-btn-sm danger" onclick="window.resolveAgentApproval(false)">Skip</button>
+            </div>
+          </div>
+
+          <label class="colab-check" style="font-size:11px;">
+            <input id="agent-auto-approve" type="checkbox" checked />
+            <span>Auto-approve file &amp; terminal actions</span>
+          </label>
+
+          <div class="agent-input-wrap">
+            <textarea id="agent-goal-input" class="nx-input" rows="2" placeholder="Tell the Agent what to build or fix... (Enter to run)"></textarea>
+            <div class="colab-btn-row" style="justify-content:flex-end;">
+              <button id="agent-run-btn" class="nx-btn-sm accent" onclick="window.runAIAgent()" data-icon="play" data-size="12" data-label="Run Agent"></button>
+              <button id="agent-stop-btn" class="nx-btn-sm danger" onclick="window.stopAIAgent()" style="display:none;" data-icon="stop" data-size="12" data-label="Stop"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Power Tools View -->
+      <section id="view-tools" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>POWER TOOLS</span>
+          <button class="icon-btn-sm" onclick="window.openCommandPalette('>')" title="Open Command Palette" data-icon="command" data-size="14"></button>
+        </div>
+        <div class="sidebar-pad">
+          <input id="tool-search" class="nx-input" placeholder="Filter 35+ dev tools..." />
+        </div>
+        <div id="sidebar-tools-list" class="sidebar-tools-list"></div>
+      </section>
+
+      <!-- Colab / Remote Runtime View -->
+      <section id="view-colab" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>COLAB RUNTIME (BYOK)</span>
+          <span id="colab-status-pill" class="colab-pill disconnected">Disconnected</span>
+        </div>
+        <div class="sidebar-pad colab-body">
+          <div class="colab-field">
+            <label>Colab / Jupyter Endpoint URL</label>
+            <input id="colab-url" class="nx-input" type="text" placeholder="https://your-colab-or-jupyter-url" />
+          </div>
+          <div class="colab-field">
+            <label>API Key / Token (Saved in Browser)</label>
+            <input id="colab-token" class="nx-input" type="password" placeholder="Paste Colab / Jupyter token" />
+          </div>
+          <label class="colab-check">
+            <input id="colab-use-proxy" type="checkbox" />
+            <span>Use Same CORS Proxy (from AI Engine)</span>
+          </label>
+          <div class="colab-btn-row">
+            <button class="nx-btn-sm" onclick="window.NebulaColab?.saveConfig()">Save</button>
+            <button id="colab-connect-btn" class="nx-btn-sm accent" onclick="window.connectColab()">Connect</button>
+            <button id="colab-disconnect-btn" class="nx-btn-sm danger" onclick="window.disconnectColab()" style="display:none;">Disconnect</button>
+          </div>
+
+          <hr class="nx-divider" />
+
+          <div class="colab-section-title">Real Machine Controls</div>
+          <button id="colab-term-mode-btn" class="nx-btn-full" onclick="window.toggleRemoteTerminalMode()" disabled>Terminal: Local VFS</button>
+          <div class="colab-btn-row" style="margin-top:6px;">
+            <button class="nx-btn-sm" onclick="window.syncColabFiles('list', '')">Remote ls</button>
+            <button class="nx-btn-sm" onclick="const p=prompt('Remote file path to pull:'); if(p) window.syncColabFiles('pull', p);">Pull File</button>
+            <button class="nx-btn-sm" onclick="const f=window.getWorkspaceFiles?.().find(x=>x.name); const p=prompt('Remote path to push active file:'); if(p && window.editor) window.syncColabFiles('push', p, window.editor.getValue());">Push File</button>
+          </div>
+          <div class="colab-hint">
+            Tip: Even without Colab, interactive <code>stdin</code> prompts and Judge0/Browser execution work automatically.
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <div id="sidebar-resizer" class="resizer resizer-vertical" title="Drag to resize sidebar"></div>
+
+    <!-- Center & Right: Editor + Preview + Bottom Terminal -->
+    <main class="main-column">
+      <div class="editor-container">
+        <div id="editor-pane">
+          <div class="editor-topbar">
+            <div id="file-tabs" class="tabs-row"></div>
+            <div class="editor-tab-actions">
+              <div class="mode-switch">
+                <button id="mode-btn-code" class="mode-btn active" onclick="window.setEditorViewMode('code')" title="Monaco Code Editor">Code</button>
+                <button id="mode-btn-cells" class="mode-btn" onclick="window.setEditorViewMode('cells')" title="Colab Cell Coding Area">Cells</button>
+              </div>
+              <button class="icon-btn-sm" onclick="window.runToolById('format-document')" title="Format (Shift+Alt+F)" data-icon="format" data-size="14"></button>
+              <button class="icon-btn-sm" onclick="window.toggleMinimap()" title="Toggle Minimap (Ctrl+M)" data-icon="minimap" data-size="14"></button>
+              <button class="icon-btn-sm" onclick="window.togglePreview()" title="Toggle Live Preview (Ctrl+\)" data-icon="preview" data-size="14"></button>
+            </div>
+          </div>
+          <div id="breadcrumbs" class="breadcrumbs"></div>
+          <div id="editor"></div>
+          <div id="notebook-pane" class="notebook-pane" style="display:none;">
+            <div class="nb-toolbar">
+              <button class="nx-btn-sm" onclick="window.addNotebookCell('code')" data-icon="plus" data-size="13" data-label="Code Cell"></button>
+              <button class="nx-btn-sm" onclick="window.addNotebookCell('markdown')" data-icon="book" data-size="13" data-label="Markdown"></button>
+              <button class="nx-btn-sm accent" onclick="window.runAllNotebookCells()" data-icon="play" data-size="13" data-label="Run All"></button>
+              <button class="nx-btn-sm" onclick="window.clearNotebookOutputs()" data-icon="trash" data-size="13" data-label="Clear Outputs"></button>
+            </div>
+            <div id="nb-cells-list" class="nb-cells-list"></div>
+          </div>
+
+          <div id="ghost-ui" class="ghost-controls">
+            <span data-icon="sparkles" data-size="15"></span>
+            <span>AI Ghost Suggestion</span>
+            <button onclick="window.acceptGhostCode()" class="nx-btn-sm success" data-icon="check" data-size="13" data-label="Accept"></button>
+            <button onclick="window.discardGhostCode()" class="nx-btn-sm danger" data-icon="x" data-size="13" data-label="Discard"></button>
+          </div>
+        </div>
+
+        <div id="vertical-resizer" class="resizer resizer-vertical preview-hidden" title="Drag to resize preview"></div>
+
+        <div id="preview-panel" class="preview-hidden">
+          <div class="preview-toolbar">
+            <div class="preview-url">
+              <span data-icon="preview" data-size="13"></span>
+              <span>live://preview</span>
+            </div>
+            <div class="preview-controls">
+              <button class="icon-btn-sm vp-btn active" data-vp="desktop" onclick="window.setPreviewViewport('desktop')" title="Desktop" data-icon="monitor" data-size="14"></button>
+              <button class="icon-btn-sm vp-btn" data-vp="tablet" onclick="window.setPreviewViewport('tablet')" title="Tablet (768px)" data-icon="tablet" data-size="14"></button>
+              <button class="icon-btn-sm vp-btn" data-vp="mobile" onclick="window.setPreviewViewport('mobile')" title="Mobile (375px)" data-icon="smartphone" data-size="14"></button>
+              <button id="btn-autoreload" class="icon-btn-sm" title="Toggle Auto-Reload on Edit" data-icon="zap" data-size="14"></button>
+              <button class="icon-btn-sm" onclick="window.reloadPreview()" title="Reload Preview (Ctrl+Shift+R)" data-icon="refresh" data-size="14"></button>
+              <button class="icon-btn-sm" onclick="window.openPreviewExternal()" title="Open in New Tab" data-icon="external" data-size="14"></button>
+              <button class="icon-btn-sm" onclick="window.togglePreview(false)" title="Close Preview" data-icon="x" data-size="14"></button>
+            </div>
+          </div>
+          <div class="preview-frame-wrap">
+            <iframe id="web-viewer" sandbox="allow-scripts allow-same-origin allow-modals allow-forms"></iframe>
+          </div>
+        </div>
+      </div>
+
+      <div id="horizontal-resizer" class="resizer resizer-horizontal" title="Drag to resize terminal"></div>
+
+      <!-- Bottom Panel: Real Terminal / Web Console / Runtime Output -->
+      <section id="bottom-panel" class="terminal-container">
+        <div class="bottom-header">
+          <div class="bottom-tabs">
+            <button class="bottom-tab-btn active" data-tab="terminal" onclick="window.switchBottomTab('terminal')">
+              <span data-icon="terminal" data-size="13"></span><span>TERMINAL</span>
+            </button>
+            <button class="bottom-tab-btn" data-tab="console" onclick="window.switchBottomTab('console')">
+              <span data-icon="code" data-size="13"></span><span>CONSOLE</span>
+            </button>
+            <button class="bottom-tab-btn" data-tab="output" onclick="window.switchBottomTab('output')">
+              <span data-icon="cpu" data-size="13"></span><span>OUTPUT</span>
+            </button>
+          </div>
+          <div id="term-sessions" class="term-sessions"></div>
+          <div class="bottom-actions">
+            <button class="icon-btn-sm" onclick="window.newTerminalSession()" title="New Terminal (Ctrl+Shift+`)" data-icon="plus" data-size="14"></button>
+            <button class="icon-btn-sm" onclick="window.clearTerminal(); window.clearWebConsole();" title="Clear (Ctrl+L)" data-icon="trash" data-size="14"></button>
+            <button class="icon-btn-sm" onclick="window.toggleTerminalPanel()" title="Hide Panel (Ctrl+J)" data-icon="x" data-size="14"></button>
+          </div>
+        </div>
+
+        <div id="pane-terminal" class="bottom-pane active" onclick="document.getElementById('term-input')?.focus()">
+          <div class="terminal-body" id="term-content"></div>
+          <div class="input-line">
+            <span id="term-prompt" class="prompt">nebula@v3:~$</span>
+            <input type="text" id="term-input" spellcheck="false" autocomplete="off" placeholder="Type 'help', 'neofetch', 'ls', 'node file.js'..." />
+          </div>
+        </div>
+
+        <div id="pane-console" class="bottom-pane">
+          <div id="console-content" class="terminal-body">
+            <div class="term-line term-muted">Web Preview console.log / errors will appear here.</div>
+          </div>
+        </div>
+
+        <div id="pane-output" class="bottom-pane">
+          <div class="stdin-bar">
+            <span class="stdin-label">STDIN:</span>
+            <input id="runtime-stdin" class="nx-input" placeholder="Optional program input (for input(), cin, Scanner) — or leave blank for interactive prompt..." />
+          </div>
+          <div id="output-content" class="terminal-body">
+            <div class="term-line term-muted">Colab / Judge0 runtime output will appear here.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Status Bar -->
+  <footer class="status-bar">
+    <div class="sb-left">
+      <span class="sb-pill sb-brand" onclick="window.openSettingsModal()">NEBULA v3.0</span>
+      <span id="status-colab" class="sb-item sb-clickable" onclick="window.switchSidebarView('colab')">Colab: OFF</span>
+      <span class="sb-item"><span data-icon="gitBranch" data-size="12"></span><span>main</span></span>
+      <span id="status-msg" class="sb-item">Ready</span>
+    </div>
+    <div class="sb-right">
+      <span id="status-cursor" class="sb-item">Ln 1, Col 1</span>
+      <span class="sb-item">UTF-8</span>
+      <span id="status-lang" class="sb-item">HTML</span>
+      <span id="status-theme" class="sb-item sb-clickable" onclick="window.openSettingsModal()">nebula-midnight</span>
+      <span class="sb-item sb-clickable" onclick="window.openShortcutsModal()" title="Alt+K">
+        <span data-icon="keyboard" data-size="12"></span><span>Shortcuts (Alt+K)</span>
+      </span>
+    </div>
+  </footer>
+
+  <!-- Command Palette Modal -->
+  <div id="palette-overlay" class="modal-overlay">
+    <div class="nx-modal palette-card">
+      <div class="modal-head">
+        <span data-icon="command" data-size="16"></span>
+        <h3>Command Palette &amp; Quick Open</h3>
+        <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
+      </div>
+      <input id="palette-input" class="nx-input" placeholder="Type > for commands, or filename to open..." />
+      <div id="palette-list" class="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-overlay" class="modal-overlay">
+    <div class="nx-modal shortcuts-card">
+      <div class="modal-head">
+        <span data-icon="keyboard" data-size="16"></span>
+        <h3>Keyboard Shortcuts (v3.0)</h3>
+        <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
+      </div>
+      <input id="shortcuts-search" class="nx-input" placeholder="Search 55+ shortcuts by action or key..." />
+      <div id="shortcuts-list" class="shortcuts-list"></div>
+    </div>
+  </div>
+
+  <!-- Settings & Themes Modal -->
+  <div id="settings-overlay" class="modal-overlay">
+    <div class="nx-modal settings-card">
+      <div class="modal-head">
+        <span data-icon="settings" data-size="16"></span>
+        <h3>Settings &amp; Themes</h3>
+        <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
+      </div>
+      <div class="settings-body">
+        <label class="setting-row">
+          <span>Color Theme</span>
+          <select id="setting-theme" class="nx-select">
+            <option value="nebula-midnight">Nebula Midnight</option>
+            <option value="tokyo-night">Tokyo Night</option>
+            <option value="dracula">Dracula</option>
+            <option value="github-dark">GitHub Dark</option>
+            <option value="light-pro">Light Pro</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>Editor Font Size (px)</span>
+          <input id="setting-fontsize" type="number" min="10" max="26" class="nx-input small" />
+        </label>
+        <label class="setting-row">
+          <span>Word Wrap</span>
+          <input id="setting-wrap" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Editor Minimap</span>
+          <input id="setting-minimap" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Auto-Save Workspace</span>
+          <input id="setting-autosave" type="checkbox" />
+        </label>
+        <button class="nx-btn-full" onclick="window.resetLayout(); window.closeAllModals();">Reset IDE Layout to Defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Prompt Library Modal -->
+  <div id="prompt-overlay" class="modal-overlay">
+    <div class="nx-modal prompt-card">
+      <div class="modal-head">
+        <span data-icon="book" data-size="16"></span>
+        <h3>NebulaX AI Prompt Library</h3>
+        <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
+      </div>
+      <div class="prompt-grid">
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Create a responsive glassmorphic navigation bar in HTML/CSS')">Responsive Navbar</button>
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Write a clean Fetch API wrapper with retry and error handling')">Fetch API Wrapper</button>
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Create a modern centered hero section with gradient CTA')">Hero Section</button>
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Implement a TypeScript debounce and throttle utility')">Debounce &amp; Throttle</button>
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Create a dark mode CSS grid dashboard card layout')">Dashboard Grid</button>
+        <button class="prompt-item" onclick="window.applySuggestedPrompt('Write a Node.js Express REST CRUD router')">Express CRUD Router</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Runtime Stdin Modal -->
+  <div id="stdin-overlay" class="modal-overlay">
+    <div class="nx-modal settings-card">
+      <div class="modal-head">
+        <span data-icon="terminal" data-size="16"></span>
+        <h3>Program Input (stdin)</h3>
+      </div>
+      <div id="stdin-prompt-label" style="margin-bottom:8px; color:var(--text-muted); font-size:12px;">Enter input:</div>
+      <textarea id="stdin-modal-input" class="nx-input" rows="3" placeholder="Type input here... (Enter to submit, Shift+Enter for newline)"></textarea>
+      <div class="colab-btn-row" style="margin-top:10px; justify-content:flex-end;">
+        <button id="stdin-modal-cancel" class="nx-btn-sm">Skip</button>
+        <button id="stdin-modal-submit" class="nx-btn-sm accent">Send Input</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="icons.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="colab.js"></script>
+  <script src="terminal.js"></script>
+  <script src="judge0.js"></script>
+  <script src="ai-pro.js"></script>
+  <script src="run.js"></script>
+  <script src="notebook.js"></script>
+  <script src="agent.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
