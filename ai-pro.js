@@ -16,7 +16,8 @@ window.ask = async (prompt) => {
     throw new Error('key_missing');
   }
 
-  const model = sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-2.5-flash';
+  const domModel = document.getElementById('ai-model-select')?.value || document.getElementById('agent-model-select')?.value;
+  const model = domModel || sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-3.5-flash-lite';
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
   const proxyBase = (sessionStorage.getItem('nebula_ai_proxy') || localStorage.getItem('nebula_ai_proxy') || '').trim();
   const requestBody = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
@@ -228,9 +229,16 @@ function initAIControls() {
     document.getElementById('ai-model-select'),
     document.getElementById('agent-model-select')
   ].filter(Boolean);
-  const savedModel = sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-2.5-flash';
+  let savedModel = sessionStorage.getItem('nebula_ai_model') || localStorage.getItem('nebula_ai_model') || 'gemini-3.5-flash-lite';
+  if (savedModel === 'gemini-2.5-flash') savedModel = 'gemini-3.5-flash-lite';
   modelSelects.forEach(sel => {
-    sel.value = savedModel;
+    if (Array.from(sel.options).some(o => o.value === savedModel)) {
+      sel.value = savedModel;
+    } else {
+      sel.value = 'gemini-3.5-flash-lite';
+    }
+    sessionStorage.setItem('nebula_ai_model', sel.value);
+    localStorage.setItem('nebula_ai_model', sel.value);
     sel.addEventListener('change', (e) => {
       const next = e.target.value;
       sessionStorage.setItem('nebula_ai_model', next);
