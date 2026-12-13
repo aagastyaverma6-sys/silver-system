@@ -717,12 +717,55 @@ html, body {
   font-size: 11.5px;
   color: var(--text-muted);
   background: var(--bg);
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 5px;
   border: 1px solid var(--border);
+  min-width: 0;
+}
+
+#preview-url-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-vp-badge {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .preview-controls { display: flex; align-items: center; gap: 3px; }
+
+.preview-error-bar {
+  background: rgba(248, 81, 73, 0.14);
+  border-bottom: 1px solid var(--danger);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--danger);
+}
+
+.preview-error-msg {
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.preview-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
 
 .preview-frame-wrap {
   flex: 1;
@@ -740,6 +783,10 @@ html, body {
   background: #fff;
   box-shadow: 0 0 0 1px var(--border), 0 12px 32px rgba(0, 0, 0, 0.35);
   transition: width 0.2s ease;
+}
+
+body.is-resizing iframe {
+  pointer-events: none !important;
 }
 
 /* Resizers */

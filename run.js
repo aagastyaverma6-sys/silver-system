@@ -46,6 +46,7 @@ window.starterSnippets = {
 
 (function () {
   window.__nebulaPreviewLogs = [];
+  let previewTargetOverride = null;
 
   const CONSOLE_BRIDGE = `<script>
 (function(){
@@ -72,14 +73,39 @@ window.starterSnippets = {
   window.addEventListener('unhandledrejection', e => {
     send('error', ['Unhandled Promise Rejection: ' + fmt(e.reason)]);
   });
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || /^(https?:|mailto:|tel:|javascript:)/i.test(href)) return;
+    e.preventDefault();
+    try { parent.postMessage({ __nebula_nav: href }, '*'); } catch {}
+  });
 })();
 <\/script>`;
 
   window.addEventListener('message', (e) => {
-    if (!e.data || !e.data.__nebula_console) return;
-    const text = `[${e.data.level.toUpperCase()}] ${e.data.args.join(' ')}`;
+    if (!e.data) return;
+    if (e.data.__nebula_nav) {
+      previewTargetOverride = e.data.__nebula_nav.replace(/^\.\//, '').replace(/^\/+/, '');
+      window.renderHtmlPreview?.(false);
+      return;
+    }
+    if (!e.data.__nebula_console) return;
+
+    const rawMsg = e.data.args.join(' ');
+    const text = `[${e.data.level.toUpperCase()}] ${rawMsg}`;
     window.__nebulaPreviewLogs.push(text);
     if (window.__nebulaPreviewLogs.length > 80) window.__nebulaPreviewLogs.shift();
+
+    if (e.data.level === 'error') {
+      const errBar = document.getElementById('preview-error-bar');
+      const errMsg = document.getElementById('preview-error-msg');
+      if (errBar && errMsg) {
+        errMsg.textContent = rawMsg.split('\n')[0];
+        errBar.style.display = 'flex';
+      }
+    }
 
     const body = document.getElementById('console-content');
     if (!body) return;
@@ -92,6 +118,8 @@ window.starterSnippets = {
 
   window.clearWebConsole = () => {
     window.__nebulaPreviewLogs = [];
+    const errBar = document.getElementById('preview-error-bar');
+    if (errBar) errBar.style.display = 'none';
     const body = document.getElementById('console-content');
     if (body) body.innerHTML = '';
   };
@@ -118,11 +146,42 @@ window.starterSnippets = {
     );
   }
 
+  function renderMarkdownPreviewHtml(mdText, title) {
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const html = esc(mdText)
+      .replace(/^### (.*$)/gm, '<h3>$1</h3>')
+      .replace(/^## (.*$)/gm, '<h2>$1</h2>')
+      .replace(/^# (.*$)/gm, '<h1>$1</h1>')
+      .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^- (.*$)/gm, '<li>$1</li>')
+      .replace(/\n\n/g, '<br/><br/>');
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      body{font-family:system-ui,-apple-system,sans-serif;max-width:780px;margin:32px auto;padding:0 20px;line-height:1.65;color:#1f2328;background:#fff}
+      pre{background:#f6f8fa;padding:12px;border-radius:8px;overflow:auto}
+      code{background:#f0f3f6;padding:2px 5px;border-radius:4px;font-family:monospace;font-size:.9em}
+      h1,h2,h3{border-bottom:1px solid #eaeef2;padding-bottom:6px}
+    </style></head><body>${html}</body></html>`;
+  }
+
   function buildBundledPreviewHtml() {
     const vfs = getVfsSnapshot();
     const activeName = window.getActiveFileName ? window.getActiveFileName() : '';
+
+    if (!previewTargetOverride && /\.md$/i.test(activeName)) {
+      const mdFile = vfs.find(f => f.name === activeName);
+      return {
+        html: CONSOLE_BRIDGE + renderMarkdownPreviewHtml(mdFile?.content || '', activeName),
+        sourceName: activeName
+      };
+    }
+
     let htmlFile = null;
-    if (/\.html?$/i.test(activeName)) {
+    if (previewTargetOverride) {
+      htmlFile = resolveVfsAsset(vfs, previewTargetOverride);
+    }
+    if (!htmlFile && /\.html?$/i.test(activeName)) {
       htmlFile = vfs.find(f => f.name === activeName);
     }
     if (!htmlFile) {
@@ -149,12 +208,25 @@ window.starterSnippets = {
       return `<script data-vfs="${asset.name}">\n${safeJs}\n<\/script>`;
     });
 
+    // Inline local SVG images <img src="...svg"> from VFS
+    code = code.replace(/<img\b([^>]*?)src=["']([^"']+\.svg)["']([^>]*)>/gi, (full, pre, src, post) => {
+      const asset = resolveVfsAsset(vfs, src);
+      if (!asset) return full;
+      const encoded = 'data:image/svg+xml;utf8,' + encodeURIComponent(asset.content);
+      return `<img${pre}src="${encoded}"${post}>`;
+    });
+
     const injected = /<\/head>/i.test(code)
       ? code.replace(/<\/head>/i, `${CONSOLE_BRIDGE}</head>`)
       : `${CONSOLE_BRIDGE}${code}`;
 
     return { html: injected, sourceName: htmlFile?.name || activeName || 'preview' };
   }
+
+  window.previewNavigateHome = () => {
+    previewTargetOverride = null;
+    window.renderHtmlPreview?.(true);
+  };
 
   window.renderHtmlPreview = (openPanel = true) => {
     const iframe = document.getElementById('web-viewer');
@@ -167,7 +239,7 @@ window.starterSnippets = {
 
     window.clearWebConsole();
     const { html, sourceName } = buildBundledPreviewHtml();
-    const urlLabel = document.querySelector('.preview-url span:last-child');
+    const urlLabel = document.getElementById('preview-url-text');
     if (urlLabel) urlLabel.textContent = `live://${sourceName}`;
 
     // Use srcdoc for a clean, isolated browsing context on every render
@@ -181,9 +253,12 @@ window.starterSnippets = {
 
   window.setPreviewViewport = (mode) => {
     const iframe = document.getElementById('web-viewer');
+    const badge = document.getElementById('preview-vp-size');
     if (!iframe) return;
     document.querySelectorAll('.vp-btn').forEach(b => b.classList.toggle('active', b.dataset.vp === mode));
-    iframe.style.width = mode === 'mobile' ? '375px' : mode === 'tablet' ? '768px' : '100%';
+    const width = mode === 'mobile' ? '375px' : mode === 'tablet' ? '768px' : '100%';
+    iframe.style.width = width;
+    if (badge) badge.textContent = width;
   };
 
   window.openPreviewExternal = () => {

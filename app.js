@@ -54,7 +54,7 @@
   let __activeId = __openTabIds[0] || __files[0]?.id || null;
   let __dirtyIds = new Set();
   let __collapsedFolders = new Set();
-  let __liveAutoReload = false;
+  let __liveAutoReload = true;
   let __autoSaveTimer = null;
 
   const layoutDefaults = {
@@ -266,9 +266,13 @@
   };
 
   window.togglePreview = (forceOpen) => {
-    layoutState.previewVisible = typeof forceOpen === 'boolean' ? forceOpen : !layoutState.previewVisible;
+    const next = typeof forceOpen === 'boolean' ? forceOpen : !layoutState.previewVisible;
+    layoutState.previewVisible = next;
     applyLayoutState();
     persistLayout();
+    if (next && typeof forceOpen !== 'boolean') {
+      window.renderHtmlPreview?.(false);
+    }
     setStatus(layoutState.previewVisible ? 'Preview opened' : 'Preview hidden');
   };
 
@@ -314,12 +318,14 @@
       sbRes.onmousedown = (e) => {
         e.preventDefault();
         sbRes.classList.add('active');
+        document.body.classList.add('is-resizing');
         const onMove = (ev) => {
           layoutState.sidebarWidth = Math.max(180, Math.min(480, ev.clientX - 48));
           applyLayoutState();
         };
         const onUp = () => {
           sbRes.classList.remove('active');
+          document.body.classList.remove('is-resizing');
           persistLayout();
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
@@ -333,6 +339,7 @@
       vRes.onmousedown = (e) => {
         e.preventDefault();
         vRes.classList.add('active');
+        document.body.classList.add('is-resizing');
         const rect = editorRow.getBoundingClientRect();
         const onMove = (ev) => {
           const pct = ((rect.right - ev.clientX) / rect.width) * 100;
@@ -341,6 +348,7 @@
         };
         const onUp = () => {
           vRes.classList.remove('active');
+          document.body.classList.remove('is-resizing');
           persistLayout();
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
@@ -354,6 +362,7 @@
       hRes.onmousedown = (e) => {
         e.preventDefault();
         hRes.classList.add('active');
+        document.body.classList.add('is-resizing');
         const onMove = (ev) => {
           const h = window.innerHeight - ev.clientY - 24;
           layoutState.terminalHeight = Math.max(110, Math.min(480, h));
@@ -361,6 +370,7 @@
         };
         const onUp = () => {
           hRes.classList.remove('active');
+          document.body.classList.remove('is-resizing');
           persistLayout();
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
