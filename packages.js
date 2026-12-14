@@ -181,6 +181,9 @@
     const envName = getActiveVenv();
     if (!state.venvs[envName]) state.venvs[envName] = { packages: {} };
 
+    const noDeps = specs.includes('--no-deps');
+    const upgrade = specs.includes('-U') || specs.includes('--upgrade');
+
     for (const spec of specs) {
       if (spec.startsWith('-')) continue;
       const pkgName = spec.split(/[=<>!~]/)[0].trim();
@@ -193,7 +196,7 @@
       let installedOk = true;
       if (window.NebulaColab?.isRemoteConnected?.()) {
         try {
-          await window.executeOnColab(`!pip install -q ${spec}`, (txt, isErr) => {
+          await window.executeOnColab(`!pip install ${upgrade ? '-U ' : ''}${noDeps ? '--no-deps ' : ''}-q ${spec}`, (txt, isErr) => {
             if (txt.trim()) logOut(logFn, txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
           });
         } catch (e) {
@@ -204,7 +207,7 @@
         try {
           await window.installPyodidePackage(spec, (msg, isErr) => {
             logOut(logFn, msg, isErr ? 'error' : 'info');
-          });
+          }, { noDeps, upgrade });
         } catch (e) {
           installedOk = false;
           const lines = String(e?.message || e).split('\n').map(l => l.trim()).filter(Boolean);

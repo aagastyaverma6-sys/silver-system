@@ -208,15 +208,78 @@
     } catch {}
   }
 
-  window.installPyodidePackage = async (spec, onOutput) => {
+  window.installPyodidePackage = async (spec, onOutput, opts = {}) => {
     const py = await ensurePyodide(onOutput);
     await ensureMicropip(py, onOutput);
     const pkgBase = spec.split(/[=<>!~]/)[0].trim();
-    if (pyodideInstalledPkgs.has(spec)) return true;
-    await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)})`);
-    pyodideInstalledPkgs.add(spec);
-    pyodideInstalledPkgs.add(pkgBase);
-    return true;
+    if (!opts.upgrade && pyodideInstalledPkgs.has(spec)) return true;
+
+    if (opts.noDeps) {
+      await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)}, deps=False)`);
+      pyodideInstalledPkgs.add(spec);
+      pyodideInstalledPkgs.add(pkgBase);
+      return true;
+    }
+
+    try {
+      await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)})`);
+      pyodideInstalledPkgs.add(spec);
+      pyodideInstalledPkgs.add(pkgBase);
+      return true;
+    } catch (primaryErr) {
+      // 1. Check if Pyodide has a built-in WASM package for pkgBase
+      try {
+        await py.loadPackage(pkgBase);
+        pyodideInstalledPkgs.add(spec);
+        pyodideInstalledPkgs.add(pkgBase);
+        return true;
+      } catch {}
+
+      // 2. Retry installing the package itself with deps=False (handles strict pins like numpy>=2.1 or mixed pure/native deps)
+      try {
+        await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)}, deps=False)`);
+      } catch {
+        // Neither built-in WASM nor pure-Python wheel exists for this package
+        throw primaryErr;
+      }
+
+      // 3. Resolve its pure-Python & Pyodide-bundled dependencies best-effort
+      const skipped = [];
+      try {
+        const r = await fetch(`https://pypi.org/pypi/${encodeURIComponent(pkgBase)}/json`);
+        if (r.ok) {
+          const d = await r.json();
+          const reqs = (d.info?.requires_dist || [])
+            .filter(req => !/;\s*extra\s*==/i.test(req))
+            .map(req => req.split(/[;(\s=<>!~[]/)[0].trim())
+            .filter(Boolean);
+          const uniqueDeps = [...new Set(reqs)];
+          for (const dep of uniqueDeps) {
+            if (pyodideInstalledPkgs.has(dep)) continue;
+            let depOk = false;
+            try {
+              await py.loadPackage(dep);
+              depOk = true;
+            } catch {}
+            if (!depOk) {
+              try {
+                await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(dep)}, deps=False)`);
+                depOk = true;
+              } catch {}
+            }
+            if (depOk) pyodideInstalledPkgs.add(dep);
+            else skipped.push(dep);
+          }
+        }
+      } catch {}
+
+      pyodideInstalledPkgs.add(spec);
+      pyodideInstalledPkgs.add(pkgBase);
+      if (skipped.length) {
+        onOutput?.(`[pip] Installed ${pkgBase} in Browser Python (skipped native/unavailable deps: ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? '...' : ''})`, false);
+      }
+      return true;
+    }
   };
 
   async function ensurePyodide(onOutput) {
