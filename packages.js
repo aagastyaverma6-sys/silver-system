@@ -190,13 +190,15 @@
       const meta = await fetchPyPiMeta(pkgName);
       const version = pinnedVer || meta?.version || 'latest';
 
+      let installedOk = true;
       if (window.NebulaColab?.isRemoteConnected?.()) {
         try {
           await window.executeOnColab(`!pip install -q ${spec}`, (txt, isErr) => {
             if (txt.trim()) logOut(logFn, txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
           });
         } catch (e) {
-          logOut(logFn, `[pip] Remote Jupyter install warning: ${e.message}`, 'warn');
+          installedOk = false;
+          logOut(logFn, `[pip] Remote Jupyter install failed: ${e.message}`, 'error');
         }
       } else if (window.installPyodidePackage) {
         try {
@@ -204,13 +206,19 @@
             logOut(logFn, msg, isErr ? 'error' : 'info');
           });
         } catch (e) {
-          logOut(logFn, `[pip] Pyodide micropip note: ${e.message} (saved to ${envName} manifest)`, 'warn');
+          installedOk = false;
+          const lines = String(e?.message || e).split('\n').map(l => l.trim()).filter(Boolean);
+          const shortErr = lines.find(l => /^(ValueError|RuntimeError|ModuleNotFoundError|Exception|Error):/.test(l)) || lines[lines.length - 1] || 'Unsupported wheel';
+          logOut(logFn, `[pip:${envName}] Could not install "${spec}" in Browser Python (Pyodide): ${shortErr}`, 'error');
+          logOut(logFn, `[pip] Why: Browser Python (WebAssembly) only supports pure-Python wheels or Pyodide-built WASM packages. "${pkgName}" requires native C/system dependencies — connect Remote Colab (☁) to run "!pip install ${spec}".`, 'warn');
         }
       }
 
-      state.venvs[envName].packages[pkgName] = version;
-      persist();
-      logOut(logFn, `[pip:${envName}] Successfully installed ${meta?.name || pkgName}-${version}`, 'success');
+      if (installedOk) {
+        state.venvs[envName].packages[pkgName] = version;
+        persist();
+        logOut(logFn, `[pip:${envName}] Successfully installed ${meta?.name || pkgName}-${version}`, 'success');
+      }
     }
 
     syncRequirementsTxt();
