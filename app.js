@@ -453,6 +453,19 @@
   };
 
   window.getActiveFileName = () => getActiveFile()?.name || '';
+  window.openFileAndJump = (fileName, line = 1, col = 1) => {
+    const f = __files.find(x => !x.isFolder && x.name === fileName);
+    if (!f) return false;
+    openFileById(f.id);
+    setTimeout(() => {
+      if (window.editor) {
+        window.editor.revealLineInCenter(line);
+        window.editor.setPosition({ lineNumber: line, column: col });
+        window.editor.focus();
+      }
+    }, 30);
+    return true;
+  };
 
   function resolveLangFromExt(ext) {
     if (!ext) return null;
@@ -487,6 +500,7 @@
     }
 
     window.NebulaNotebook?.onFileLoaded(f.name, f.content || '');
+    window.NebulaIntelliSense?.refreshDiagnostics?.(window.editor.getModel());
     setStatus(`Opened ${f.name}`);
   }
 
