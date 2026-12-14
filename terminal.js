@@ -76,9 +76,12 @@
     termContent.scrollTop = termContent.scrollHeight;
     if (promptEl) {
       const shortCwd = s.cwd === '/' ? '~' : '~' + s.cwd;
-      promptEl.textContent = `nebula@v3:${shortCwd}$`;
+      const venv = window.NebulaPackages?.getActiveVenv?.();
+      const venvPrefix = venv && venv !== 'default' ? `(${venv}) ` : '';
+      promptEl.textContent = `${venvPrefix}nebula@v3:${shortCwd}$`;
     }
   }
+  window.updateTerminalPrompt = renderTerminalOutput;
 
   function renderSessionTabs() {
     const wrap = document.getElementById('term-sessions');
@@ -409,11 +412,26 @@
       }
 
       case 'python':
+      case 'python3':
       case 'py': {
-        if (!args.length) { out(`Usage: ${cmd} <file.py | inline_code>`, 'info'); break; }
-        const maybeFile = cmd === 'python' ? findFileByPath(resolvePath(s.cwd, args[0])) : null;
+        if (!args.length) { out(`Usage: ${cmd} <file.py | -m venv <dir> | -m pip ... | inline_code>`, 'info'); break; }
+        if (args[0] === '-m' && args[1] === 'venv') {
+          window.NebulaPackages?.createVenv(args[2] || '.venv', out);
+          break;
+        }
+        if (args[0] === '-m' && args[1] === 'pip') {
+          const sub = (args[2] || '').toLowerCase();
+          if (sub === 'install') await window.NebulaPackages?.pipInstall(args.slice(3), out);
+          else if (sub === 'uninstall') window.NebulaPackages?.pipUninstall(args[3], out);
+          else if (sub === 'list') window.NebulaPackages?.pipList(out, false);
+          else if (sub === 'freeze') window.NebulaPackages?.pipList(out, true);
+          else if (sub === 'show') await window.NebulaPackages?.pipShow(args[3], out);
+          else out('Usage: python -m pip [install | uninstall | list | freeze | show]', 'info');
+          break;
+        }
+        const maybeFile = (cmd === 'python' || cmd === 'python3') ? findFileByPath(resolvePath(s.cwd, args[0])) : null;
         const pyCode = maybeFile ? (maybeFile.content || '') : args.join(' ');
-        if (cmd === 'python' && !maybeFile && /\.py$/i.test(args[0])) {
+        if ((cmd === 'python' || cmd === 'python3') && !maybeFile && /\.py$/i.test(args[0])) {
           out(`python: can't open file '${args[0]}': No such file`, 'error');
           return false;
         }
@@ -435,6 +453,66 @@
           out(String(err?.message || err), 'error');
           return false;
         }
+        break;
+      }
+
+      case 'pip':
+      case 'pip3': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'install') await window.NebulaPackages?.pipInstall(args.slice(1), out);
+        else if (sub === 'uninstall') window.NebulaPackages?.pipUninstall(args[1], out);
+        else if (sub === 'list') window.NebulaPackages?.pipList(out, false);
+        else if (sub === 'freeze') window.NebulaPackages?.pipList(out, true);
+        else if (sub === 'show') await window.NebulaPackages?.pipShow(args[1], out);
+        else out('Usage: pip [install <pkg> | install -r requirements.txt | uninstall <pkg> | list | freeze | show <pkg>]', 'info');
+        break;
+      }
+
+      case 'venv': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'create' || sub === 'new') window.NebulaPackages?.createVenv(args[1] || '.venv', out);
+        else if (sub === 'activate') window.NebulaPackages?.activateVenv(args[1] || '.venv', out);
+        else if (sub === 'deactivate') window.NebulaPackages?.deactivateVenv(out);
+        else out(`Active venv: ${window.NebulaPackages?.getActiveVenv?.() || 'default'}\nUsage: venv [create <name> | activate <name> | deactivate]`, 'info');
+        break;
+      }
+
+      case 'source':
+      case 'activate': {
+        const target = (args[0] || '.venv').replace(/\/bin\/activate$/, '').replace(/\/Scripts\/activate$/, '');
+        window.NebulaPackages?.activateVenv(target, out);
+        break;
+      }
+
+      case 'deactivate': {
+        window.NebulaPackages?.deactivateVenv(out);
+        break;
+      }
+
+      case 'npm': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'install' || sub === 'i' || sub === 'add') await window.NebulaPackages?.npmInstall(args.slice(1), out);
+        else if (sub === 'uninstall' || sub === 'rm' || sub === 'remove') window.NebulaPackages?.npmUninstall(args[1], out);
+        else if (sub === 'list' || sub === 'ls') window.NebulaPackages?.npmList(out);
+        else if (sub === 'init') {
+          window.vfsWriteFile?.('package.json', JSON.stringify({ name: 'nebulax-app', version: '1.0.0', type: 'module', dependencies: {} }, null, 2) + '\n');
+          out('Wrote package.json', 'success');
+        } else out('Usage: npm [install <pkg> | uninstall <pkg> | list | init]', 'info');
+        break;
+      }
+
+      case 'cargo': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'add' && args[1]) await window.NebulaPackages?.cargoAdd(args[1], out);
+        else if ((sub === 'remove' || sub === 'rm') && args[1]) window.NebulaPackages?.cargoRemove(args[1], out);
+        else out('Usage: cargo [add <crate> | remove <crate>]', 'info');
+        break;
+      }
+
+      case 'go': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'get' && args[1]) window.NebulaPackages?.goGet(args[1], out);
+        else out('Usage: go get <module>', 'info');
         break;
       }
 

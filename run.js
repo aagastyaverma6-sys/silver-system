@@ -314,7 +314,7 @@ window.starterSnippets = {
       window.switchBottomTab?.('output');
       runBtn.classList.add('is-running');
 
-      const runBrowserJs = () => {
+      const runBrowserJs = async () => {
         const logs = [];
         const fakeConsole = {
           log: (...a) => logs.push(a.map(x => typeof x === 'object' ? JSON.stringify(x, null, 2) : String(x)).join(' ')),
@@ -322,7 +322,28 @@ window.starterSnippets = {
           warn: (...a) => logs.push('[WARN] ' + a.join(' ')),
           error: (...a) => logs.push('[ERR] ' + a.join(' '))
         };
-        const res = new Function('console', code)(fakeConsole);
+
+        const cdnMap = window.NebulaPackages?.getNpmCdnMap?.() || {};
+        const vfs = getVfsSnapshot();
+        const resolveSpec = (spec) => {
+          if (spec.startsWith('./') || spec.startsWith('../')) {
+            const clean = spec.replace(/^\.\//, '');
+            const f = vfs.find(x => x.name === clean || x.name.endsWith('/' + clean));
+            if (f) return URL.createObjectURL(new Blob([f.content || ''], { type: 'application/javascript' }));
+          }
+          if (cdnMap[spec]) return cdnMap[spec];
+          if (/^https?:\/\//.test(spec)) return spec;
+          return `https://esm.sh/${spec}`;
+        };
+
+        // Transform top-level static `import ... from 'x'` into dynamic `await import(...)` if present
+        let transformed = code
+          .replace(/^\s*import\s+(\w+)\s+from\s+['"]([^'"]+)['"];?/gm, (_, id, sp) => `const ${id} = (await import(${JSON.stringify(resolveSpec(sp))})).default;`)
+          .replace(/^\s*import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"];?/gm, (_, id, sp) => `const ${id} = await import(${JSON.stringify(resolveSpec(sp))});`)
+          .replace(/^\s*import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?/gm, (_, ids, sp) => `const {${ids}} = await import(${JSON.stringify(resolveSpec(sp))});`);
+
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        const res = await new AsyncFunction('console', transformed)(fakeConsole);
         if (logs.length) {
           printOutputPanel(logs.join('\n'));
           printTerminal(logs.join('\n'), 'success');
@@ -373,7 +394,7 @@ window.starterSnippets = {
       if (langKey === 'javascript' && engine === 'browser') {
         printOutputPanel('[Browser JS] Executing locally...');
         try {
-          runBrowserJs();
+          await runBrowserJs();
         } catch (jsErr) {
           printOutputPanel(`[JS ERR] ${jsErr.message}`, true);
           printTerminal(`[JS ERR] ${jsErr.message}`, 'error');
@@ -430,7 +451,7 @@ window.starterSnippets = {
         } else if (langKey === 'javascript') {
           printOutputPanel(`[Cloud runner unavailable: ${e.message}] Falling back to Browser JS...`);
           try {
-            runBrowserJs();
+            await runBrowserJs();
           } catch (jsErr) {
             printOutputPanel(`[JS ERR] ${jsErr.message}`, true);
             printTerminal(`[JS ERR] ${jsErr.message}`, 'error');

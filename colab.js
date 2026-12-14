@@ -180,6 +180,45 @@
     });
   }
 
+  const pyodideInstalledPkgs = new Set();
+  let micropipLoaded = false;
+
+  async function ensureMicropip(py, onOutput) {
+    if (micropipLoaded) return;
+    onOutput?.('[pip] Loading micropip...\n', false);
+    await py.loadPackage('micropip');
+    micropipLoaded = true;
+  }
+
+  function syncWorkspaceToPyodide(py) {
+    try {
+      const files = window.getWorkspaceFiles ? window.getWorkspaceFiles() : [];
+      const activeName = window.getActiveFileName ? window.getActiveFileName() : '';
+      const activeCode = window.editor ? window.editor.getValue() : null;
+      py.FS.mkdirTree('/workspace');
+      for (const f of files) {
+        if (!f || f.isFolder) continue;
+        const fullPath = '/workspace/' + f.name.replace(/^\/+/, '');
+        const dir = fullPath.slice(0, fullPath.lastIndexOf('/'));
+        if (dir) py.FS.mkdirTree(dir);
+        const content = (f.name === activeName && activeCode !== null) ? activeCode : (f.content || '');
+        py.FS.writeFile(fullPath, content);
+      }
+      py.runPython(`import sys, os\nif '/workspace' not in sys.path: sys.path.insert(0, '/workspace')\nos.chdir('/workspace')`);
+    } catch {}
+  }
+
+  window.installPyodidePackage = async (spec, onOutput) => {
+    const py = await ensurePyodide(onOutput);
+    await ensureMicropip(py, onOutput);
+    const pkgBase = spec.split(/[=<>!~]/)[0].trim();
+    if (pyodideInstalledPkgs.has(spec)) return true;
+    await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)})`);
+    pyodideInstalledPkgs.add(spec);
+    pyodideInstalledPkgs.add(pkgBase);
+    return true;
+  };
+
   async function ensurePyodide(onOutput) {
     if (state.pyodideInstance) return state.pyodideInstance;
     if (state.pyodideLoading) return state.pyodideLoading;
@@ -206,6 +245,9 @@
   window.executeOnPyodide = async (code, onOutput) => {
     const py = await ensurePyodide(onOutput);
 
+    // Sync workspace files into /workspace & sys.path so local imports work!
+    syncWorkspaceToPyodide(py);
+
     // Prepare stdin queue from #runtime-stdin if provided, else prompt() synchronously
     const stdinBox = document.getElementById('runtime-stdin');
     const presetLines = stdinBox && stdinBox.value ? stdinBox.value.split('\n') : [];
@@ -226,6 +268,23 @@
         return ans === null ? '' : ans;
       }
     });
+
+    // Ensure active venv packages are installed in Pyodide
+    const venvPkgs = window.NebulaPackages?.getActiveVenvPackages?.() || {};
+    const pendingPkgs = Object.entries(venvPkgs).filter(([k]) => !pyodideInstalledPkgs.has(k));
+    if (pendingPkgs.length) {
+      try {
+        await ensureMicropip(py, onOutput);
+        for (const [name, ver] of pendingPkgs) {
+          const spec = ver && ver !== 'latest' ? `${name}==${ver}` : name;
+          onOutput?.(`[venv:${window.NebulaPackages.getActiveVenv()}] Installing ${spec}...\n`, false);
+          try {
+            await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(spec)})`);
+            pyodideInstalledPkgs.add(name);
+          } catch {}
+        }
+      } catch {}
+    }
 
     try {
       await py.loadPackagesFromImports(code);

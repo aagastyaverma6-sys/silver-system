@@ -935,7 +935,23 @@
             for (const f of idx.files) {
               suggestions.push({ label: f, kind: monaco.languages.CompletionItemKind.File, insertText: f, detail: 'Workspace file', sortText: '0_' + f, range });
             }
+            const installedJs = window.NebulaPackages?.getAllInstalledImportNames?.()?.js || [];
+            for (const pkg of installedJs) {
+              suggestions.push({ label: pkg, kind: monaco.languages.CompletionItemKind.Module, insertText: pkg, detail: 'Installed npm package', sortText: '0_' + pkg, range });
+            }
             return { suggestions };
+          }
+          if (lang === 'python' && /^\s*(?:import|from)\s+[A-Za-z0-9_]*$/.test(ctx.before || '')) {
+            const installedPy = window.NebulaPackages?.getAllInstalledImportNames?.()?.python || [];
+            for (const pkg of installedPy) {
+              suggestions.push({ label: pkg, kind: monaco.languages.CompletionItemKind.Module, insertText: pkg, detail: `Installed in ${window.NebulaPackages?.getActiveVenv?.() || 'venv'}`, sortText: '00_' + pkg, range });
+            }
+            for (const f of idx.files) {
+              if (f.endsWith('.py')) {
+                const mod = f.replace(/\.py$/, '').replace(/\//g, '.');
+                suggestions.push({ label: mod, kind: monaco.languages.CompletionItemKind.Module, insertText: mod, detail: `Workspace module (${f})`, sortText: '00_' + mod, range });
+              }
+            }
           }
           if (ctx.kind === 'css_class') {
             for (const [cls, loc] of idx.cssClasses.entries()) {

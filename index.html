@@ -170,6 +170,7 @@
         <button class="activity-btn" data-view="ai" onclick="window.switchSidebarView('ai')" title="AI Copilot (Ctrl+Shift+A)" data-icon="ai" data-size="20"></button>
         <button class="activity-btn" data-view="agent" onclick="window.switchSidebarView('agent')" title="Autonomous AI Agent (Ctrl+Shift+Y)" data-icon="bot" data-size="20"></button>
         <button class="activity-btn" data-view="colab" onclick="window.switchSidebarView('colab')" title="Colab / Remote Runtime (BYOK)" data-icon="cloud" data-size="20"></button>
+        <button class="activity-btn" data-view="packages" onclick="window.switchSidebarView('packages')" title="Packages, pip, venv &amp; Libraries" data-icon="package" data-size="20"></button>
         <button class="activity-btn" data-view="github" onclick="window.switchSidebarView('github')" title="GitHub Sync (BYOK PAT)" data-icon="gitBranch" data-size="20"></button>
         <button class="activity-btn" data-view="tools" onclick="window.switchSidebarView('tools')" title="Power Tools (Ctrl+Shift+X)" data-icon="tools" data-size="20"></button>
       </div>
@@ -424,6 +425,50 @@
           <div class="colab-hint">
             The AI Agent can also pull files, create branches, and push atomic commits using this PAT.
           </div>
+        </div>
+      </section>
+
+      <!-- Packages, pip, venv & Multi-Language Libraries View -->
+      <section id="view-packages" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>PACKAGES &amp; VENV</span>
+          <span id="pkg-venv-badge" class="colab-pill disconnected">global</span>
+        </div>
+        <div class="sidebar-pad colab-body">
+          <div class="colab-section-title">Python Virtual Env (venv)</div>
+          <div class="ai-input-row">
+            <select id="pkg-venv-select" class="nx-select" style="flex:1;"></select>
+            <button class="nx-btn-sm accent" onclick="const n=prompt('New venv name:', '.venv'); if(n) window.NebulaPackages.createVenv(n);">+ Venv</button>
+            <button class="nx-btn-sm" onclick="window.NebulaPackages.deactivateVenv()">Off</button>
+          </div>
+
+          <hr class="nx-divider" />
+
+          <div class="colab-section-title">Install Library</div>
+          <div class="colab-field">
+            <label>Ecosystem</label>
+            <select id="pkg-eco-select" class="nx-select" style="width:100%;">
+              <option value="pip">pip (Python / Pyodide)</option>
+              <option value="npm">npm (JavaScript / ESM)</option>
+              <option value="cargo">cargo (Rust)</option>
+              <option value="go">go get (Go)</option>
+            </select>
+          </div>
+          <div class="ai-input-row">
+            <input id="pkg-name-input" class="nx-input" type="text" placeholder="e.g. numpy, pandas, lodash..." />
+            <button class="nx-btn-sm accent" onclick="window.NebulaPackages.uiInstall()">Install</button>
+          </div>
+          <div id="pkg-quick-chips" class="agent-presets"></div>
+
+          <div class="colab-btn-row">
+            <button class="nx-btn-sm" onclick="window.NebulaPackages.pipInstall(['-r', 'requirements.txt'])">Install requirements.txt</button>
+            <button class="nx-btn-sm" onclick="window.switchBottomTab?.('terminal'); window.NebulaPackages.pipList(null, true);">pip freeze</button>
+          </div>
+
+          <hr class="nx-divider" />
+
+          <div class="colab-section-title">Installed Packages</div>
+          <div id="pkg-installed-list" class="pkg-installed-list"></div>
         </div>
       </section>
     </aside>
@@ -802,17 +847,18 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=3.8"></script>
-  <script src="shortcuts.js?v=3.8"></script>
-  <script src="colab.js?v=3.8"></script>
-  <script src="terminal.js?v=3.8"></script>
-  <script src="judge0.js?v=3.8"></script>
-  <script src="intellisense.js?v=3.8"></script>
-  <script src="ai-pro.js?v=3.8"></script>
-  <script src="run.js?v=3.8"></script>
-  <script src="notebook.js?v=3.8"></script>
-  <script src="github.js?v=3.8"></script>
-  <script src="agent.js?v=3.8"></script>
-  <script src="app.js?v=3.8"></script>
+  <script src="icons.js?v=3.9"></script>
+  <script src="shortcuts.js?v=3.9"></script>
+  <script src="colab.js?v=3.9"></script>
+  <script src="packages.js?v=3.9"></script>
+  <script src="terminal.js?v=3.9"></script>
+  <script src="judge0.js?v=3.9"></script>
+  <script src="intellisense.js?v=3.9"></script>
+  <script src="ai-pro.js?v=3.9"></script>
+  <script src="run.js?v=3.9"></script>
+  <script src="notebook.js?v=3.9"></script>
+  <script src="github.js?v=3.9"></script>
+  <script src="agent.js?v=3.9"></script>
+  <script src="app.js?v=3.9"></script>
 </body>
 </html>
