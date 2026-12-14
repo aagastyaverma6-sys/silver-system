@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NebulaX v3.0 | Pro Cloud IDE</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%25%27 stop-color=%27%2358a6ff%27/%3E%3Cstop offset=%27100%25%27 stop-color=%27%23a371f7%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0e14%27/%3E%3Cpath d=%27M18 46V18l28 28V18%27 stroke=%27url(%23g)%27 stroke-width=%277%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 fill=%27none%27/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=3.5" />
+  <link rel="stylesheet" href="style.css?v=3.6" />
   <script src="vs/loader.js"></script>
 </head>
 <body>
@@ -85,6 +85,7 @@
         <button class="activity-btn" data-view="ai" onclick="window.switchSidebarView('ai')" title="AI Copilot (Ctrl+Shift+A)" data-icon="ai" data-size="20"></button>
         <button class="activity-btn" data-view="agent" onclick="window.switchSidebarView('agent')" title="Autonomous AI Agent (Ctrl+Shift+Y)" data-icon="bot" data-size="20"></button>
         <button class="activity-btn" data-view="colab" onclick="window.switchSidebarView('colab')" title="Colab / Remote Runtime (BYOK)" data-icon="cloud" data-size="20"></button>
+        <button class="activity-btn" data-view="github" onclick="window.switchSidebarView('github')" title="GitHub Sync (BYOK PAT)" data-icon="gitBranch" data-size="20"></button>
         <button class="activity-btn" data-view="tools" onclick="window.switchSidebarView('tools')" title="Power Tools (Ctrl+Shift+X)" data-icon="tools" data-size="20"></button>
       </div>
       <div class="activity-bottom">
@@ -295,6 +296,48 @@
           </div>
           <div class="colab-hint">
             Tip: Google Colab has no public API key. Use <strong>Browser Python (Pyodide)</strong> for instant in-browser Python, or run the <strong>Colab Tunnel Setup Cell</strong> inside Colab and paste the tunnel URL above.
+          </div>
+        </div>
+      </section>
+
+      <!-- GitHub Sync View (BYOK PAT) -->
+      <section id="view-github" class="sidebar-view">
+        <div class="sidebar-header">
+          <span>GITHUB SYNC (BYOK)</span>
+          <span id="gh-status-pill" class="colab-pill disconnected">Disconnected</span>
+        </div>
+        <div class="sidebar-pad colab-body">
+          <div class="colab-field">
+            <label>GitHub Personal Access Token (PAT)</label>
+            <input id="gh-pat" class="nx-input" type="password" placeholder="github_pat_... or ghp_..." />
+          </div>
+          <div class="colab-btn-row">
+            <button class="nx-btn-sm accent" onclick="window.connectGitHub()">Connect</button>
+            <button class="nx-btn-sm danger" onclick="window.disconnectGitHub()">Disconnect</button>
+          </div>
+          <div id="gh-user-info" class="colab-hint">Paste a GitHub PAT with repo/contents access to pull &amp; push.</div>
+
+          <hr class="nx-divider" />
+
+          <div class="colab-section-title">Repository Sync</div>
+          <div class="colab-field">
+            <label>Repository (owner/repo)</label>
+            <input id="gh-repo" class="nx-input" type="text" placeholder="owner/repo" />
+          </div>
+          <div class="colab-field">
+            <label>Branch</label>
+            <input id="gh-branch" class="nx-input" type="text" placeholder="main" value="main" />
+          </div>
+          <div class="colab-field">
+            <label>Commit Message</label>
+            <input id="gh-commit-msg" class="nx-input" type="text" placeholder="Update from NebulaX v3.0" />
+          </div>
+          <div class="colab-btn-row">
+            <button class="nx-btn-sm" onclick="window.githubPullRepoUI()">Pull Repo</button>
+            <button class="nx-btn-sm accent" onclick="window.githubPushRepoUI()">Commit &amp; Push</button>
+          </div>
+          <div class="colab-hint">
+            The AI Agent can also pull files, create branches, and push atomic commits using this PAT.
           </div>
         </div>
       </section>
@@ -544,15 +587,16 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=3.5"></script>
-  <script src="shortcuts.js?v=3.5"></script>
-  <script src="colab.js?v=3.5"></script>
-  <script src="terminal.js?v=3.5"></script>
-  <script src="judge0.js?v=3.5"></script>
-  <script src="ai-pro.js?v=3.5"></script>
-  <script src="run.js?v=3.5"></script>
-  <script src="notebook.js?v=3.5"></script>
-  <script src="agent.js?v=3.5"></script>
-  <script src="app.js?v=3.5"></script>
+  <script src="icons.js?v=3.6"></script>
+  <script src="shortcuts.js?v=3.6"></script>
+  <script src="colab.js?v=3.6"></script>
+  <script src="terminal.js?v=3.6"></script>
+  <script src="judge0.js?v=3.6"></script>
+  <script src="ai-pro.js?v=3.6"></script>
+  <script src="run.js?v=3.6"></script>
+  <script src="notebook.js?v=3.6"></script>
+  <script src="github.js?v=3.6"></script>
+  <script src="agent.js?v=3.6"></script>
+  <script src="app.js?v=3.6"></script>
 </body>
 </html>

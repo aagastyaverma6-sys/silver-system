@@ -1,56 +1,59 @@
-// NebulaX v3.0 — Full-Fledged Autonomous Coding Agent (Plan + Batch Actions + Self-Healing + DOM Verification)
+// NebulaX v3.0 — Cursor / Antigravity-Level Autonomous Coding & GitHub Agent
 (function () {
   let isRunning = false;
   let stopRequested = false;
   let pendingApprovalResolve = null;
   let planCardEl = null;
+  let sessionMemory = []; // Persistent multi-turn memory until Clear
 
-  const AGENT_SYSTEM_PROMPT = `You are NebulaX v3.0 Full-Fledged Autonomous Software Engineer inside a browser IDE.
-You can architect, build, debug, run, and verify complete web apps, games, dashboards, utilities, and Python/JS programs.
+  const AGENT_SYSTEM_PROMPT = `You are NebulaX v3.0 Autonomous Software Engineer (Cursor / Antigravity-grade) inside a cloud browser IDE.
+You architect, build, refactor, test, verify, and ship complete projects to GitHub.
 
-IDE ENVIRONMENT FACTS:
-- Files live in a Virtual File System (VFS). Nested paths like "src/app.js" or "components/nav.css" work automatically.
-- Web Preview automatically bundles local <link rel="stylesheet" href="...">, <script src="...">, and local SVG <img src="...svg"> from VFS into index.html (or the active HTML file).
+IDE ENVIRONMENT:
+- Files live in a Virtual File System (VFS). Nested paths like "src/app.js" work automatically.
+- Web Preview automatically bundles local <link rel="stylesheet" href="...">, <script src="...">, and local SVG <img src="...svg"> from VFS into index.html (or active HTML).
 - Python runs via Browser Python (Pyodide), Remote Jupyter, or Judge0. JS runs via Node/Browser JS.
+- GitHub BYOK PAT integration is available via github_* tools when the user has connected a PAT in the GitHub Sync sidebar.
 
 RESPONSE FORMAT:
-Respond with ONLY a single valid JSON object (no markdown fences, no extra commentary).
-You may return EITHER a single tool call:
-{
-  "thought": "concise reasoning",
-  "tool": "tool_name",
-  "args": { ... }
-}
-OR a batch of multiple sequential tool calls (great for creating/updating multiple files in one turn):
+Respond with ONLY a single valid JSON object (no markdown fences, no extra prose).
+Single tool call:
+{ "thought": "concise reasoning", "tool": "tool_name", "args": { ... } }
+OR batched sequential actions (use this to scaffold/edit multiple files in 1 turn):
 {
   "thought": "concise reasoning",
   "actions": [
-    { "tool": "write_file", "args": { "path": "index.html", "content": "..." } },
-    { "tool": "write_file", "args": { "path": "src/styles.css", "content": "..." } }
+    { "tool": "set_plan", "args": { "steps": [...] } },
+    { "tool": "write_file", "args": { "path": "index.html", "content": "..." } }
   ]
 }
 
-AVAILABLE TOOLS:
-- set_plan: args: { "steps": [{ "label": "Scaffold HTML/CSS", "status": "done | active | pending" }] } (updates live task checklist)
-- list_files: args: {}
-- read_file: args: { "path": "src/app.js", "start_line": 1, "end_line": 200 } (returns line-numbered content)
-- write_file: args: { "path": "index.html", "content": "complete file content" }
-- edit_file: args: { "path": "src/app.js", "old_text": "exact snippet", "new_text": "replacement", "replace_all": false }
-- multi_edit: args: { "path": "src/app.js", "edits": [{ "old_text": "...", "new_text": "..." }] }
-- search_files: args: { "query": "regex or text" }
-- create_folder: args: { "path": "src/components" }
-- rename_file: args: { "old_path": "a.js", "new_path": "b.js" }
-- delete_file: args: { "path": "old.js" }
-- run_terminal: args: { "command": "node src/app.js" } (supports ls, cat, node <file>, python <file>, js <code>, py <code>)
-- run_code: args: { "path": "index.html" } (opens file and runs Web Preview or Python/Judge0 runtime)
-- get_preview_state: args: {} (returns Web Preview console logs, JS errors, DOM title, rendered text, and element counts)
-- done: args: { "summary": "concise summary of what was built/fixed and verified" }
+TOOLS:
+- set_plan: { "steps": [{ "label": "Step name", "status": "done | active | pending" }] }
+- list_files: {}
+- read_file: { "path": "src/app.js", "start_line": 1, "end_line": 250 }
+- write_file: { "path": "index.html", "content": "full file content" }
+- edit_file: { "path": "src/app.js", "old_text": "exact snippet", "new_text": "replacement", "replace_all": false }
+- multi_edit: { "path": "src/app.js", "edits": [{ "old_text": "...", "new_text": "..." }] }
+- search_files: { "query": "regex or text" }
+- create_folder: { "path": "src/components" }
+- rename_file: { "old_path": "a.js", "new_path": "b.js" }
+- delete_file: { "path": "old.js" }
+- run_terminal: { "command": "node src/app.js" }
+- run_code: { "path": "index.html" }
+- get_preview_state: {} (inspects rendered DOM, title, visible text, element counts, console logs, and JS errors)
+- github_status: {} (checks if GitHub PAT is connected, @username, configured repo & branch)
+- github_list_repos: {} (lists user's accessible GitHub repositories)
+- github_import: { "owner": "user", "repo": "my-repo", "branch": "main" } (pulls repo files into VFS)
+- github_read: { "owner": "user", "repo": "my-repo", "path": "README.md", "branch": "main" }
+- github_create_branch: { "owner": "user", "repo": "my-repo", "new_branch": "feat/x", "from_branch": "main" }
+- github_commit: { "owner": "user", "repo": "my-repo", "branch": "main", "message": "commit msg", "paths": ["index.html"] } (omit paths to commit all VFS files atomically)
+- done: { "summary": "concise summary of what was built/verified/shipped" }
 
-ENGINEERING RULES:
-1. For complex tasks, start with set_plan (you can batch set_plan + initial file writes together!).
-2. Build complete, polished, responsive, production-quality code — never leave TODOs or placeholders.
-3. After building or modifying code, ALWAYS run it (run_code or run_terminal) and check get_preview_state to verify zero errors and non-empty rendered UI. If any error appears, fix it before calling "done".
-4. Finish with "done" once verified.`;
+RULES:
+1. Think like a senior engineer: plan cleanly, write complete production-grade code (no TODOs or stubs), and use edit_file/multi_edit for targeted changes.
+2. Always verify your work with run_code / run_terminal + get_preview_state before calling "done". Fix any console/runtime errors you find.
+3. For GitHub tasks, check github_status first; if not connected, ask the user in "done" to paste their PAT in the GitHub Sync sidebar.`;
 
   function setStatusBadge(text, running = false) {
     const badge = document.getElementById('agent-status-badge');
@@ -59,7 +62,7 @@ ENGINEERING RULES:
     badge.classList.toggle('running', running);
   }
 
-  function appendAgentCard(kind, title, body = '', files = []) {
+  function appendAgentCard(kind, title, body = '', fileDiffs = []) {
     const log = document.getElementById('agent-log');
     if (!log) return null;
     const card = document.createElement('div');
@@ -77,12 +80,13 @@ ENGINEERING RULES:
       card.appendChild(bodyEl);
     }
 
-    if (files.length) {
+    if (fileDiffs.length) {
       const linkWrap = document.createElement('div');
-      files.forEach(path => {
+      fileDiffs.forEach(item => {
+        const path = typeof item === 'string' ? item : item.path;
         const btn = document.createElement('button');
         btn.className = 'agent-file-link';
-        btn.textContent = path;
+        btn.textContent = typeof item === 'object' && item.diffLabel ? `${path} (${item.diffLabel})` : path;
         btn.title = `Open ${path} in editor`;
         btn.onclick = () => window.vfsOpenFile?.(path);
         linkWrap.appendChild(btn);
@@ -158,11 +162,20 @@ ENGINEERING RULES:
     if (pendingApprovalResolve) pendingApprovalResolve(ok);
   };
 
+  function computeDiffStats(oldStr, newStr) {
+    const oldLines = (oldStr || '').split('\n');
+    const newLines = (newStr || '').split('\n');
+    if (!oldStr) return `+${newLines.length}`;
+    const added = Math.max(0, newLines.length - oldLines.length);
+    const removed = Math.max(0, oldLines.length - newLines.length);
+    if (added === 0 && removed === 0) return `~${newLines.length}L`;
+    return `${added ? `+${added}` : ''}${added && removed ? ' ' : ''}${removed ? `-${removed}` : ''}`;
+  }
+
   function fuzzyReplace(content, oldText, newText, replaceAll = false) {
     if (content.includes(oldText)) {
       return { ok: true, result: replaceAll ? content.split(oldText).join(newText) : content.replace(oldText, newText) };
     }
-    // Fallback: match ignoring trailing whitespace per line
     const normLines = (s) => s.split('\n').map(l => l.replace(/[ \t]+$/g, '')).join('\n');
     const normContent = normLines(content);
     const normOld = normLines(oldText);
@@ -224,74 +237,88 @@ ENGINEERING RULES:
     switch (tool) {
       case 'set_plan': {
         renderPlanCard(args.steps || []);
-        return `Plan updated (${(args.steps || []).length} steps).`;
+        return { text: `Plan updated (${(args.steps || []).length} steps).` };
       }
 
       case 'list_files':
-        return files.map(f => {
-          if (f.isFolder) return `[DIR] ${f.name}/`;
-          const c = getLiveContent(f);
-          return `${f.name} (${c.length} bytes, ${c.split('\n').length} lines)`;
-        }).join('\n') || '(empty)';
+        return {
+          text: files.map(f => {
+            if (f.isFolder) return `[DIR] ${f.name}/`;
+            const c = getLiveContent(f);
+            return `${f.name} (${c.length} bytes, ${c.split('\n').length} lines)`;
+          }).join('\n') || '(empty)'
+        };
 
       case 'read_file': {
         const f = files.find(x => x.name === args.path && !x.isFolder);
-        if (!f) return `Error: File '${args.path}' not found.`;
+        if (!f) return { text: `Error: File '${args.path}' not found.` };
         const lines = getLiveContent(f).split('\n');
         const start = Math.max(1, Number(args.start_line) || 1);
         const end = Math.min(lines.length, Number(args.end_line) || Math.min(lines.length, start + 249));
         const numbered = lines.slice(start - 1, end).map((l, i) => `${start + i} | ${l}`).join('\n');
         const suffix = end < lines.length ? `\n... (${lines.length - end} more lines)` : '';
-        return numbered + suffix;
+        return { text: numbered + suffix };
       }
 
       case 'write_file': {
-        if (!args.path) return 'Error: Missing path.';
+        if (!args.path) return { text: 'Error: Missing path.' };
         const cleanPath = String(args.path).replace(/^\/+/, '');
+        const existing = files.find(x => x.name === cleanPath && !x.isFolder);
+        const prev = existing ? getLiveContent(existing) : '';
         const content = String(args.content ?? '');
         window.vfsWriteFile?.(cleanPath, content);
         window.vfsOpenFile?.(cleanPath);
         refreshPreviewIfOpen(cleanPath);
-        return `Wrote ${content.length} chars (${content.split('\n').length} lines) to ${cleanPath}`;
+        return {
+          text: `Wrote ${content.length} chars (${content.split('\n').length} lines) to ${cleanPath}`,
+          fileDiff: { path: cleanPath, diffLabel: computeDiffStats(prev, content) }
+        };
       }
 
       case 'edit_file': {
-        if (!args.path) return 'Error: Missing path.';
+        if (!args.path) return { text: 'Error: Missing path.' };
         const f = files.find(x => x.name === args.path && !x.isFolder);
-        if (!f) return `Error: File '${args.path}' not found.`;
+        if (!f) return { text: `Error: File '${args.path}' not found.` };
         const current = getLiveContent(f);
         const oldText = String(args.old_text ?? '');
         const newText = String(args.new_text ?? '');
-        if (!oldText) return 'Error: old_text is required.';
+        if (!oldText) return { text: 'Error: old_text is required.' };
         const res = fuzzyReplace(current, oldText, newText, !!args.replace_all);
-        if (!res.ok) return `Error: old_text not found in ${args.path}. Use read_file to check exact lines.`;
+        if (!res.ok) return { text: `Error: old_text not found in ${args.path}. Use read_file to check exact lines.` };
         window.vfsWriteFile?.(args.path, res.result);
         window.vfsOpenFile?.(args.path);
         refreshPreviewIfOpen(args.path);
-        return `Edited ${args.path} (${res.result.split('\n').length} lines).`;
+        return {
+          text: `Edited ${args.path} (${res.result.split('\n').length} lines).`,
+          fileDiff: { path: args.path, diffLabel: computeDiffStats(current, res.result) }
+        };
       }
 
       case 'multi_edit': {
-        if (!args.path || !Array.isArray(args.edits)) return 'Error: path and edits[] required.';
+        if (!args.path || !Array.isArray(args.edits)) return { text: 'Error: path and edits[] required.' };
         const f = files.find(x => x.name === args.path && !x.isFolder);
-        if (!f) return `Error: File '${args.path}' not found.`;
-        let content = getLiveContent(f);
+        if (!f) return { text: `Error: File '${args.path}' not found.` };
+        const orig = getLiveContent(f);
+        let content = orig;
         let applied = 0;
         for (const ed of args.edits) {
           const res = fuzzyReplace(content, String(ed.old_text ?? ''), String(ed.new_text ?? ''), !!ed.replace_all);
-          if (!res.ok) return `Error: edit #${applied + 1} failed — old_text not found in ${args.path}.`;
+          if (!res.ok) return { text: `Error: edit #${applied + 1} failed — old_text not found in ${args.path}.` };
           content = res.result;
           applied++;
         }
         window.vfsWriteFile?.(args.path, content);
         window.vfsOpenFile?.(args.path);
         refreshPreviewIfOpen(args.path);
-        return `Applied ${applied} edits to ${args.path}.`;
+        return {
+          text: `Applied ${applied} edits to ${args.path}.`,
+          fileDiff: { path: args.path, diffLabel: computeDiffStats(orig, content) }
+        };
       }
 
       case 'search_files': {
         const q = String(args.query || '');
-        if (!q) return 'Error: Missing query.';
+        if (!q) return { text: 'Error: Missing query.' };
         let re = null;
         try { re = new RegExp(q, 'i'); } catch { re = null; }
         const hits = [];
@@ -301,49 +328,114 @@ ENGINEERING RULES:
             if (matched) hits.push(`${f.name}:${idx + 1}: ${line.trim()}`);
           });
         });
-        return hits.length ? hits.slice(0, 50).join('\n') : '(no matches)';
+        return { text: hits.length ? hits.slice(0, 50).join('\n') : '(no matches)' };
       }
 
       case 'create_folder': {
-        if (!args.path) return 'Error: Missing path.';
+        if (!args.path) return { text: 'Error: Missing path.' };
         window.vfsCreateFolder?.(String(args.path).replace(/^\/+|\/+$/g, ''));
-        return `Created folder ${args.path}`;
+        return { text: `Created folder ${args.path}` };
       }
 
       case 'rename_file': {
-        if (!args.old_path || !args.new_path) return 'Error: old_path and new_path required.';
+        if (!args.old_path || !args.new_path) return { text: 'Error: old_path and new_path required.' };
         const ok = window.vfsRenamePath?.(args.old_path, args.new_path);
-        return ok ? `Renamed ${args.old_path} -> ${args.new_path}` : `File '${args.old_path}' not found.`;
+        return { text: ok ? `Renamed ${args.old_path} -> ${args.new_path}` : `File '${args.old_path}' not found.` };
       }
 
       case 'delete_file': {
-        if (!args.path) return 'Error: Missing path.';
+        if (!args.path) return { text: 'Error: Missing path.' };
         const ok = window.vfsDeletePath?.(args.path);
-        return ok ? `Deleted ${args.path}` : `File '${args.path}' not found.`;
+        return { text: ok ? `Deleted ${args.path}` : `File '${args.path}' not found.` };
       }
 
       case 'run_terminal': {
-        if (!args.command) return 'Error: Missing command.';
+        if (!args.command) return { text: 'Error: Missing command.' };
         if (window.execTerminalCapture) {
           const out = await window.execTerminalCapture(args.command);
-          return out || '(no output)';
+          return { text: out || '(no output)' };
         }
-        return 'Terminal unavailable.';
+        return { text: 'Terminal unavailable.' };
       }
 
       case 'run_code': {
         if (args.path) window.vfsOpenFile?.(args.path);
         document.getElementById('run-btn-main')?.click();
-        await new Promise(r => setTimeout(r, 650));
-        return `Triggered Run on ${args.path || window.getActiveFileName?.() || 'active file'}.\n${getPreviewStateReport()}`;
+        await new Promise(r => setTimeout(r, 700));
+        return { text: `Triggered Run on ${args.path || window.getActiveFileName?.() || 'active file'}.\n${getPreviewStateReport()}` };
       }
 
       case 'get_preview_state':
       case 'get_preview_logs':
-        return getPreviewStateReport();
+        return { text: getPreviewStateReport() };
+
+      // --- GitHub BYOK PAT Tools ---
+      case 'github_status': {
+        if (!window.NebulaGitHub) return { text: 'GitHub module unavailable.' };
+        const cfg = window.NebulaGitHub.getConfig();
+        return { text: JSON.stringify(cfg, null, 2) };
+      }
+
+      case 'github_list_repos': {
+        if (!window.NebulaGitHub?.isConnected()) return { text: 'Error: GitHub PAT not connected. Ask user to connect in GitHub Sync sidebar.' };
+        try {
+          const repos = await window.NebulaGitHub.listRepos();
+          return { text: repos.map(r => `${r.full_name} (${r.private ? 'private' : 'public'}, default: ${r.default_branch})`).join('\n') || '(none)' };
+        } catch (e) {
+          return { text: `GitHub error: ${e.message}` };
+        }
+      }
+
+      case 'github_import': {
+        if (!args.owner || !args.repo) return { text: 'Error: owner and repo required.' };
+        try {
+          const count = await window.NebulaGitHub.importRepo(args.owner, args.repo, args.branch || 'main');
+          return { text: `Imported ${count} files from ${args.owner}/${args.repo}@${args.branch || 'main'}.` };
+        } catch (e) {
+          return { text: `GitHub import error: ${e.message}` };
+        }
+      }
+
+      case 'github_read': {
+        if (!args.owner || !args.repo || !args.path) return { text: 'Error: owner, repo, and path required.' };
+        try {
+          const content = await window.NebulaGitHub.readFile(args.owner, args.repo, args.path, args.branch || 'main');
+          return { text: content.slice(0, 8000) };
+        } catch (e) {
+          return { text: `GitHub read error: ${e.message}` };
+        }
+      }
+
+      case 'github_create_branch': {
+        if (!window.NebulaGitHub?.isConnected()) return { text: 'Error: GitHub PAT not connected.' };
+        if (!args.owner || !args.repo || !args.new_branch) return { text: 'Error: owner, repo, and new_branch required.' };
+        try {
+          const res = await window.NebulaGitHub.createBranch(args.owner, args.repo, args.new_branch, args.from_branch || 'main');
+          return { text: `Created branch ${res.branch} at ${res.sha.slice(0, 7)}` };
+        } catch (e) {
+          return { text: `GitHub branch error: ${e.message}` };
+        }
+      }
+
+      case 'github_commit': {
+        if (!window.NebulaGitHub?.isConnected()) return { text: 'Error: GitHub PAT not connected.' };
+        if (!args.owner || !args.repo) return { text: 'Error: owner and repo required.' };
+        try {
+          const res = await window.NebulaGitHub.commitAndPush(
+            args.owner,
+            args.repo,
+            args.branch || 'main',
+            args.message || 'Commit from NebulaX v3.0 Agent',
+            args.paths || null
+          );
+          return { text: `Committed & pushed ${res.filesCount} files to ${args.owner}/${args.repo}@${args.branch || 'main'} (SHA: ${res.sha.slice(0, 7)})` };
+        } catch (e) {
+          return { text: `GitHub commit error: ${e.message}` };
+        }
+      }
 
       default:
-        return `Unknown tool: ${tool}`;
+        return { text: `Unknown tool: ${tool}` };
     }
   }
 
@@ -372,9 +464,10 @@ ENGINEERING RULES:
 
   window.clearAgentLog = () => {
     planCardEl = null;
+    sessionMemory = [];
     const log = document.getElementById('agent-log');
     if (log) {
-      log.innerHTML = '<div class="agent-card agent-info"><div class="agent-card-head">NebulaX v3.0 Full-Fledged Agent</div><div class="agent-card-body">Tell me anything to build or fix — I can plan tasks, scaffold multi-file apps, patch code, run terminal/Python/JS, and inspect the live Web Preview DOM &amp; console to verify my work.</div></div>';
+      log.innerHTML = '<div class="agent-card agent-info"><div class="agent-card-head">NebulaX v3.0 Cursor-Grade Agent</div><div class="agent-card-body">Tell me anything to build, fix, or ship to GitHub — I plan tasks, batch multi-file edits, inspect live Preview DOM &amp; console, and commit via your GitHub PAT.</div></div>';
     }
   };
 
@@ -403,13 +496,17 @@ ENGINEERING RULES:
 
     const autoApprove = document.getElementById('agent-auto-approve')?.checked ?? true;
     const files = window.getWorkspaceFiles ? window.getWorkspaceFiles() : [];
+    const ghCfg = window.NebulaGitHub?.getConfig?.() || { hasPat: false };
+
     const scratchpad = [
+      ...(sessionMemory.length ? ['Previous Session Summary:\n' + sessionMemory.slice(-4).join('\n')] : []),
       `User Goal: ${goal}`,
       `Active File: ${window.getActiveFileName?.() || 'none'}`,
+      `GitHub Status: ${ghCfg.hasPat ? `Connected (@${ghCfg.user || 'pat'}, repo: ${ghCfg.repo || 'unset'}, branch: ${ghCfg.branch})` : 'Not connected'}`,
       `Workspace Files:\n${files.map(f => `- ${f.name}${f.isFolder ? '/' : ` (${(f.content || '').length} bytes)`}`).join('\n')}`
     ];
 
-    const MAX_STEPS = 25;
+    const MAX_STEPS = 30;
     let parseRetries = 0;
 
     try {
@@ -418,8 +515,8 @@ ENGINEERING RULES:
         setStatusBadge(`STEP ${step}/${MAX_STEPS}`, true);
 
         const statusCard = appendAgentCard('thinking', `Step ${step}/${MAX_STEPS}: Thinking...`);
-        const historySlice = scratchpad.length > 16
-          ? [...scratchpad.slice(0, 3), '... (earlier steps omitted) ...', ...scratchpad.slice(-13)]
+        const historySlice = scratchpad.length > 18
+          ? [...scratchpad.slice(0, 4), '... (earlier steps omitted) ...', ...scratchpad.slice(-14)]
           : scratchpad;
 
         const prompt = `${AGENT_SYSTEM_PROMPT}\n\n--- CONTEXT & HISTORY ---\n${historySlice.join('\n\n')}\n\nRespond with the next JSON action(s):`;
@@ -449,13 +546,12 @@ ENGINEERING RULES:
         }
         parseRetries = 0;
 
-        // Check if done is in the batch
         const doneAction = actionsList.find(a => a.tool === 'done');
         const workActions = actionsList.filter(a => a.tool !== 'done');
 
-        const mutatingTools = ['write_file', 'edit_file', 'multi_edit', 'create_folder', 'rename_file', 'delete_file', 'run_terminal', 'run_code'];
+        const mutatingTools = ['write_file', 'edit_file', 'multi_edit', 'create_folder', 'rename_file', 'delete_file', 'run_terminal', 'run_code', 'github_import', 'github_create_branch', 'github_commit'];
         const stepResults = [];
-        const touchedFiles = [];
+        const touchedDiffs = [];
 
         for (const act of workActions) {
           if (stopRequested) break;
@@ -471,26 +567,26 @@ ENGINEERING RULES:
           }
 
           const res = await executeSingleTool(tName, tArgs);
-          stepResults.push(`[${tName}${tArgs.path ? ` ${tArgs.path}` : ''}] ${res}`);
-          if (['write_file', 'edit_file', 'multi_edit'].includes(tName) && tArgs.path) {
-            if (!touchedFiles.includes(tArgs.path)) touchedFiles.push(tArgs.path);
-          }
+          stepResults.push(`[${tName}${tArgs.path ? ` ${tArgs.path}` : ''}] ${res.text}`);
+          if (res.fileDiff) touchedDiffs.push(res.fileDiff);
         }
 
         if (workActions.length) {
           const titleTools = workActions.map(a => a.tool).join(' + ');
-          const stepCard = appendAgentCard('step', `Step ${step}: ${titleTools}`, parsed.thought || '', touchedFiles);
+          const stepCard = appendAgentCard('step', `Step ${step}: ${titleTools}`, parsed.thought || '', touchedDiffs);
           if (stepCard) {
             const resDiv = document.createElement('div');
             resDiv.className = 'agent-step-result';
             resDiv.textContent = stepResults.join('\n').slice(0, 500);
             stepCard.appendChild(resDiv);
           }
-          scratchpad.push(`Step ${step} (${titleTools}):\n${stepResults.join('\n').slice(0, 2600)}`);
+          scratchpad.push(`Step ${step} (${titleTools}):\n${stepResults.join('\n').slice(0, 2800)}`);
         }
 
         if (doneAction) {
-          appendAgentCard('done', 'Completed', doneAction.args?.summary || 'Task finished.', touchedFiles);
+          const summary = doneAction.args?.summary || 'Task finished.';
+          sessionMemory.push(`Goal: ${goal} -> ${summary}`);
+          appendAgentCard('done', 'Completed', summary, touchedDiffs);
           window.showToast?.('AI Agent finished task!', 'success');
           break;
         }
