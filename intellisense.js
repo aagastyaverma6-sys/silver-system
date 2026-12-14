@@ -53,10 +53,10 @@
     ed.updateOptions({
       quickSuggestions: ac && settings.quickSuggestions ? { other: true, comments: false, strings: true } : false,
       suggestOnTriggerCharacters: ac,
-      inlineSuggest: { enabled: ac && !!settings.inlineSuggest, mode: 'prefix' },
+      inlineSuggest: { enabled: ac && !!settings.inlineSuggest, mode: 'subwordSmart' },
       wordBasedSuggestions: ac ? 'currentDocument' : 'off',
-      acceptSuggestionOnEnter: ac ? 'on' : 'off',
-      tabCompletion: ac && settings.tabCompletion ? 'on' : 'off',
+      acceptSuggestionOnEnter: ac ? 'smart' : 'off',
+      tabCompletion: 'off',
       snippetSuggestions: ac && settings.snippets ? 'bottom' : 'none',
       parameterHints: { enabled: ac && !!settings.parameterHints },
       hover: { enabled: !!settings.hoverDocs },
@@ -67,7 +67,8 @@
       bracketPairColorization: { enabled: !!settings.bracketColors },
       guides: { indentation: !!settings.indentGuides, bracketPairs: !!settings.bracketColors },
       formatOnPaste: !!settings.formatOnPaste,
-      formatOnType: !!settings.formatOnPaste,
+      formatOnType: false,
+      trimAutoWhitespace: true,
       inlayHints: { enabled: settings.inlayHints ? 'on' : 'off' },
       'semanticHighlighting.enabled': true,
       suggest: {
@@ -538,67 +539,68 @@
     return 'item';
   }
 
-  function predictFunctionBody(fnName, params, lang, indent) {
+  function predictFunctionBody(fnName, params, lang, indent, unit = '  ', closeBraceTail = `\n${indent}}`) {
     const low = fnName.toLowerCase();
     const p1 = params[0] || 'data';
     const p2 = params[1] || 'options';
     const isPy = lang === 'python';
-    const ind = indent + (isPy ? '    ' : '  ');
+    const ind = indent + (isPy ? (unit === '\t' ? '\t' : '    ') : unit);
 
     if (/^(fetch|get|load)/.test(low) && !isPy) {
-      return `\n${ind}const res = await fetch(${p1});\n${ind}if (!res.ok) throw new Error(\`HTTP \${res.status}\`);\n${ind}return await res.json();\n${indent}}`;
+      return `\n${ind}const res = await fetch(${p1});\n${ind}if (!res.ok) throw new Error(\`HTTP \${res.status}\`);\n${ind}return await res.json();${closeBraceTail}`;
     }
     if (/^(post|send|create|save)/.test(low) && !isPy) {
-      return `\n${ind}const res = await fetch(${p1}, {\n${ind}  method: 'POST',\n${ind}  headers: { 'Content-Type': 'application/json' },\n${ind}  body: JSON.stringify(${p2})\n${ind}});\n${ind}return await res.json();\n${indent}}`;
+      return `\n${ind}const res = await fetch(${p1}, {\n${ind}${unit}method: 'POST',\n${ind}${unit}headers: { 'Content-Type': 'application/json' },\n${ind}${unit}body: JSON.stringify(${p2})\n${ind}});\n${ind}return await res.json();${closeBraceTail}`;
     }
     if (/^(sum|total|add)/.test(low)) {
       if (isPy) return `\n${ind}return sum(${p1})`;
-      return params.length >= 2 ? `\n${ind}return ${p1} + ${p2};\n${indent}}` : `\n${ind}return ${p1}.reduce((acc, n) => acc + n, 0);\n${indent}}`;
+      return params.length >= 2 ? `\n${ind}return ${p1} + ${p2};${closeBraceTail}` : `\n${ind}return ${p1}.reduce((acc, n) => acc + n, 0);${closeBraceTail}`;
     }
     if (/^(avg|average|mean)/.test(low)) {
-      return isPy ? `\n${ind}return sum(${p1}) / len(${p1}) if ${p1} else 0` : `\n${ind}return ${p1}.length ? ${p1}.reduce((a, b) => a + b, 0) / ${p1}.length : 0;\n${indent}}`;
+      return isPy ? `\n${ind}return sum(${p1}) / len(${p1}) if ${p1} else 0` : `\n${ind}return ${p1}.length ? ${p1}.reduce((a, b) => a + b, 0) / ${p1}.length : 0;${closeBraceTail}`;
     }
     if (/^(debounce)/.test(low) && !isPy) {
-      return `\n${ind}let timer;\n${ind}return (...args) => {\n${ind}  clearTimeout(timer);\n${ind}  timer = setTimeout(() => ${p1}(...args), ${params[1] || '300'});\n${ind}};\n${indent}}`;
+      return `\n${ind}let timer;\n${ind}return (...args) => {\n${ind}${unit}clearTimeout(timer);\n${ind}${unit}timer = setTimeout(() => ${p1}(...args), ${params[1] || '300'});\n${ind}};${closeBraceTail}`;
     }
     if (/^(sleep|delay|wait)/.test(low)) {
-      return isPy ? `\n${ind}await asyncio.sleep(${p1})` : `\n${ind}return new Promise((resolve) => setTimeout(resolve, ${p1}));\n${indent}}`;
+      return isPy ? `\n${ind}await asyncio.sleep(${p1})` : `\n${ind}return new Promise((resolve) => setTimeout(resolve, ${p1}));${closeBraceTail}`;
     }
     if (/^(clamp)/.test(low)) {
       const min = params[1] || 'min', max = params[2] || 'max';
-      return isPy ? `\n${ind}return max(${min}, min(${p1}, ${max}))` : `\n${ind}return Math.max(${min}, Math.min(${p1}, ${max}));\n${indent}}`;
+      return isPy ? `\n${ind}return max(${min}, min(${p1}, ${max}))` : `\n${ind}return Math.max(${min}, Math.min(${p1}, ${max}));${closeBraceTail}`;
     }
     if (/^(unique|dedupe)/.test(low)) {
-      return isPy ? `\n${ind}return list(dict.fromkeys(${p1}))` : `\n${ind}return [...new Set(${p1})];\n${indent}}`;
+      return isPy ? `\n${ind}return list(dict.fromkeys(${p1}))` : `\n${ind}return [...new Set(${p1})];${closeBraceTail}`;
     }
     if (/^(greet|hello)/.test(low)) {
-      return isPy ? `\n${ind}return f"Hello, {${p1}}!"` : `\n${ind}return \`Hello, \${${p1}}!\`;\n${indent}}`;
+      return isPy ? `\n${ind}return f"Hello, {${p1}}!"` : `\n${ind}return \`Hello, \${${p1}}!\`;${closeBraceTail}`;
     }
     if (/^(validate.*email|isemail)/.test(low)) {
-      return isPy ? `\n${ind}return bool(re.match(r"^[\\w.-]+@[\\w.-]+\\.\\w+$", ${p1}))` : `\n${ind}return /^[\\w.-]+@[\\w.-]+\\.\\w+$/.test(${p1});\n${indent}}`;
+      return isPy ? `\n${ind}return bool(re.match(r"^[\\w.-]+@[\\w.-]+\\.\\w+$", ${p1}))` : `\n${ind}return /^[\\w.-]+@[\\w.-]+\\.\\w+$/.test(${p1});${closeBraceTail}`;
     }
     if (/^(palindrome|ispalindrome)/.test(low)) {
-      return isPy ? `\n${ind}s = str(${p1}).lower()\n${ind}return s == s[::-1]` : `\n${ind}const s = String(${p1}).toLowerCase().replace(/[^a-z0-9]/g, '');\n${ind}return s === s.split('').reverse().join('');\n${indent}}`;
+      return isPy ? `\n${ind}s = str(${p1}).lower()\n${ind}return s == s[::-1]` : `\n${ind}const s = String(${p1}).toLowerCase().replace(/[^a-z0-9]/g, '');\n${ind}return s === s.split('').reverse().join('');${closeBraceTail}`;
     }
     return null;
   }
 
-  function predictFromComment(commentText, lang, indent) {
+  function predictFromComment(commentText, lang, indent, unit = '  ') {
     const c = commentText.toLowerCase();
     const isPy = lang === 'python';
+    const pyUnit = unit === '\t' ? '\t' : '    ';
     if (/fetch|api|request|get json/.test(c)) {
       return isPy
         ? `import urllib.request, json\n${indent}data = json.loads(urllib.request.urlopen("https://api.example.com/data").read())`
         : `const res = await fetch('https://api.example.com/data');\n${indent}const data = await res.json();`;
     }
     if (/debounce/.test(c) && !isPy) {
-      return `const debounce = (fn, ms = 300) => {\n${indent}  let t;\n${indent}  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };\n${indent}};`;
+      return `const debounce = (fn, ms = 300) => {\n${indent}${unit}let t;\n${indent}${unit}return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };\n${indent}};`;
     }
     if (/sort/.test(c)) {
       return isPy ? `items.sort(key=lambda x: x, reverse=False)` : `items.sort((a, b) => a - b);`;
     }
     if (/read file/.test(c) && isPy) {
-      return `with open("data.txt", "r", encoding="utf-8") as f:\n${indent}    content = f.read()`;
+      return `with open("data.txt", "r", encoding="utf-8") as f:\n${indent}${pyUnit}content = f.read()`;
     }
     return null;
   }
@@ -608,18 +610,29 @@
     const line = model.getLineContent(position.lineNumber);
     const before = line.slice(0, position.column - 1);
     const after = line.slice(position.column - 1).trim();
-    if (after.length > 0) return null; // Only predict at end of line
+    if (after.length > 0 && after !== '}' && after !== ')') return null;
 
+    const mOpts = model.getOptions ? model.getOptions() : {};
+    const unit = mOpts.insertSpaces === false ? '\t' : ' '.repeat(mOpts.indentSize || mOpts.tabSize || 2);
     const indent = (line.match(/^(\s*)/) || ['', ''])[1];
     const trimmed = before.trim();
 
-    // 1. Comment-to-code on next blank line
+    const nextLine = position.lineNumber < model.getLineCount()
+      ? model.getLineContent(position.lineNumber + 1).trim()
+      : '';
+    const closeBraceTail = after.startsWith('}')
+      ? `\n${indent}`
+      : (nextLine.startsWith('}') ? '' : `\n${indent}}`);
+    const hasClosingParen = after.startsWith(')');
+
+    // 1. Comment-to-code on next blank line (only when line is empty or pure auto-indent after a matching comment)
     if (!trimmed && position.lineNumber > 1) {
       const prev = model.getLineContent(position.lineNumber - 1).trim();
       if (prev.startsWith('//') || prev.startsWith('#')) {
-        const pred = predictFromComment(prev.replace(/^\/\/\s*|^#\s*/, ''), lang, indent);
+        const pred = predictFromComment(prev.replace(/^\/\/\s*|^#\s*/, ''), lang, indent, unit);
         if (pred) return pred;
       }
+      return null;
     }
 
     // 2. Function header -> full body prediction
@@ -628,58 +641,59 @@
     const pyFnMatch = trimmed.match(/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*:$/);
 
     const fnM = jsFnMatch || jsArrowMatch || pyFnMatch;
-    if (fnM) {
+    if (fnM && (!after || after === '}')) {
       const fnName = fnM[1];
       const params = fnM[2].split(',').map(p => p.trim().split('=')[0].split(':')[0].trim()).filter(Boolean);
-      const body = predictFunctionBody(fnName, params, lang, indent);
+      const body = predictFunctionBody(fnName, params, lang, indent, unit, closeBraceTail);
       if (body) return body;
     }
 
     // 3. try { / try:
-    if (trimmed === 'try {' && (lang === 'javascript' || lang === 'typescript')) {
-      return `\n${indent}  \n${indent}} catch (err) {\n${indent}  console.error(err);\n${indent}}`;
+    if (trimmed === 'try {' && (lang === 'javascript' || lang === 'typescript') && (!after || after === '}')) {
+      return `\n${indent}${unit}\n${indent}} catch (err) {\n${indent}${unit}console.error(err);${closeBraceTail}`;
     }
-    if (trimmed === 'try:' && lang === 'python') {
-      return `\n${indent}    pass\n${indent}except Exception as e:\n${indent}    print(f"Error: {e}")`;
+    if (trimmed === 'try:' && lang === 'python' && !after) {
+      const pyUnit = unit === '\t' ? '\t' : '    ';
+      return `\n${indent}${pyUnit}pass\n${indent}except Exception as e:\n${indent}${pyUnit}print(f"Error: {e}")`;
     }
 
     // 4. Smart `for (` using nearest array variable in file
-    if (trimmed === 'for (' && (lang === 'javascript' || lang === 'typescript')) {
+    if (trimmed === 'for (' && (lang === 'javascript' || lang === 'typescript') && !after) {
       const arrVar = getNearestVar(idx, position.lineNumber, 'Array');
       if (arrVar) {
         const item = singularize(arrVar.name);
-        return `const ${item} of ${arrVar.name}) {\n${indent}  \n${indent}}`;
+        return `const ${item} of ${arrVar.name}) {\n${indent}${unit}\n${indent}}`;
       }
-      return `let i = 0; i < items.length; i++) {\n${indent}  \n${indent}}`;
+      return `let i = 0; i < items.length; i++) {\n${indent}${unit}\n${indent}}`;
     }
 
     // 5. Smart `if (!` after fetch
-    if (trimmed === 'if (!' && (lang === 'javascript' || lang === 'typescript')) {
+    if (trimmed === 'if (!' && (lang === 'javascript' || lang === 'typescript') && !after) {
       const resVar = getNearestVar(idx, position.lineNumber, 'Response');
       if (resVar) return `${resVar.name}.ok) throw new Error(\`HTTP \${${resVar.name}.status}\`);`;
     }
 
     // 6. Smart `console.log(` / `print(` using nearest variable
-    if (trimmed === 'console.log(' && (lang === 'javascript' || lang === 'typescript')) {
+    if (trimmed === 'console.log(' && (lang === 'javascript' || lang === 'typescript') && (!after || hasClosingParen)) {
       const lastVar = getNearestVar(idx, position.lineNumber);
-      if (lastVar) return `'${lastVar.name}:', ${lastVar.name});`;
+      if (lastVar) return hasClosingParen ? `'${lastVar.name}:', ${lastVar.name}` : `'${lastVar.name}:', ${lastVar.name});`;
     }
-    if (trimmed === 'print(' && lang === 'python') {
+    if (trimmed === 'print(' && lang === 'python' && (!after || hasClosingParen)) {
       const lastVar = getNearestVar(idx, position.lineNumber);
-      if (lastVar) return `f"${lastVar.name}={${lastVar.name}}")`;
+      if (lastVar) return hasClosingParen ? `f"${lastVar.name}={${lastVar.name}}"` : `f"${lastVar.name}={${lastVar.name}}")`;
     }
 
     // 7. Smart `const { ` destructuring from nearest object
-    if (/^(?:const|let)\s*\{\s*$/.test(trimmed) && (lang === 'javascript' || lang === 'typescript')) {
+    if (/^(?:const|let)\s*\{\s*$/.test(trimmed) && (lang === 'javascript' || lang === 'typescript') && (!after || after === '}')) {
       const keysEntries = Object.entries(idx.objectKeys);
       if (keysEntries.length) {
         const [objName, keys] = keysEntries[keysEntries.length - 1];
-        if (keys.length) return `${keys.slice(0, 4).join(', ')} } = ${objName};`;
+        if (keys.length) return after === '}' ? `${keys.slice(0, 4).join(', ')} ` : `${keys.slice(0, 4).join(', ')} } = ${objName};`;
       }
     }
 
     // 8. Smart HTML <link / <script using actual workspace CSS/JS files
-    if (lang === 'html') {
+    if (lang === 'html' && !after) {
       if (trimmed === '<link') {
         const cssFile = idx.files.find(f => f.endsWith('.css'));
         if (cssFile) return ` rel="stylesheet" href="${cssFile}" />`;
@@ -689,12 +703,12 @@
         if (jsFile) return ` src="${jsFile}"></script>`;
       }
       if (trimmed === '!') {
-        return `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>NebulaX App</title>\n</head>\n<body>\n  \n</body>\n</html>`.slice(1);
+        return `<!DOCTYPE html>\n<html lang="en">\n<head>\n${unit}<meta charset="UTF-8" />\n${unit}<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n${unit}<title>NebulaX App</title>\n</head>\n<body>\n${unit}\n</body>\n</html>`.slice(1);
       }
     }
 
     // 9. Smart `import ` from workspace files
-    if (trimmed === 'import ' && (lang === 'javascript' || lang === 'typescript')) {
+    if (trimmed === 'import ' && (lang === 'javascript' || lang === 'typescript') && !after) {
       const otherSym = idx.symbols.find(s => !s.isLocal && (s.kind === 'Function' || s.kind === 'Class'));
       if (otherSym) {
         return `{ ${otherSym.name} } from './${otherSym.file}';`;
@@ -708,6 +722,13 @@
     if (!settings.aiInline) return null;
     const key = sessionStorage.getItem('nebula_key') || localStorage.getItem('nebula_key');
     if (!key) return null;
+
+    const line = model.getLineContent(position.lineNumber);
+    const before = line.slice(0, position.column - 1);
+    const after = line.slice(position.column - 1).trim();
+    // Never hijack Tab indentation on whitespace-only lines or predict mid-line
+    if (before.trim() === '') return null;
+    if (after.length > 0 && after !== '}' && after !== ')') return null;
 
     // Debounce 420ms so we don't fire on every fast keystroke
     await new Promise(r => setTimeout(r, 420));
@@ -745,6 +766,18 @@
       const data = await res.json();
       let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       text = text.replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
+      text = text.replace(/^\n{2,}/, '\n').replace(/\n+$/, '');
+
+      const indent = (line.match(/^(\s*)/) || ['', ''])[1];
+      const nextLine = position.lineNumber < model.getLineCount()
+        ? model.getLineContent(position.lineNumber + 1).trim()
+        : '';
+      if (after.startsWith('}') && /\n\s*\}$/.test(text)) {
+        text = text.replace(/\n\s*\}$/, `\n${indent}`);
+      } else if (nextLine.startsWith('}') && /\n\s*\}$/.test(text)) {
+        text = text.replace(/\n\s*\}$/, '');
+      }
+
       if (!text.trim()) return null;
       return text;
     } catch {
@@ -920,6 +953,10 @@
           if (ctx.kind === 'comment' || ctx.kind === 'string') return { suggestions: [] };
 
           const word = model.getWordUntilPosition(position);
+          const isImportLine = /^\s*(?:import|from)\s+/.test(ctx.before || '');
+          if (ctx.kind === 'identifier' && word.word === '' && /\s$/.test(ctx.before || '') && !isImportLine) {
+            return { suggestions: [] };
+          }
           const range = {
             startLineNumber: position.lineNumber,
             endLineNumber: position.lineNumber,
