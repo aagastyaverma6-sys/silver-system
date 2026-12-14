@@ -291,7 +291,88 @@
       // Ignore optional package auto-load errors; Python execution will report if missing
     }
 
-    const result = await py.runPythonAsync(code);
+    let execCode = code;
+    if (!stdinText && /\binput\s*\(/.test(code) && window.__nebulaRequestLine) {
+      py.globals.set('__nebula_js_readline', (promptStr) => window.__nebulaRequestLine(promptStr || ''));
+      await py.runPythonAsync(`
+import ast as _nebula_ast, sys as _nebula_sys
+
+async def __nebula_input(prompt=""):
+    _nebula_sys.stdout.flush()
+    val = await __nebula_js_readline("" if prompt is None else str(prompt))
+    if val is None:
+        raise KeyboardInterrupt("Input cancelled")
+    return str(val)
+
+def _nebula_transform_input(src):
+    try:
+        tree = _nebula_ast.parse(src)
+    except SyntaxError:
+        return src
+    async_funcs = set()
+    class _InputFinder(_nebula_ast.NodeVisitor):
+        def __init__(self): self.cur = None
+        def visit_FunctionDef(self, node):
+            prev, self.cur = self.cur, node.name
+            self.generic_visit(node)
+            self.cur = prev
+        def visit_AsyncFunctionDef(self, node):
+            prev, self.cur = self.cur, node.name
+            self.generic_visit(node)
+            self.cur = prev
+        def visit_Call(self, node):
+            if isinstance(node.func, _nebula_ast.Name) and node.func.id == "input" and self.cur:
+                async_funcs.add(self.cur)
+            self.generic_visit(node)
+    _InputFinder().visit(tree)
+    changed = True
+    while changed:
+        changed = False
+        class _CallFinder(_nebula_ast.NodeVisitor):
+            def __init__(self): self.cur = None
+            def visit_FunctionDef(self, node):
+                prev, self.cur = self.cur, node.name
+                self.generic_visit(node)
+                self.cur = prev
+            def visit_AsyncFunctionDef(self, node):
+                prev, self.cur = self.cur, node.name
+                self.generic_visit(node)
+                self.cur = prev
+            def visit_Call(self, node):
+                nonlocal changed
+                if isinstance(node.func, _nebula_ast.Name) and node.func.id in async_funcs and self.cur:
+                    if self.cur not in async_funcs:
+                        async_funcs.add(self.cur)
+                        changed = True
+                self.generic_visit(node)
+        _CallFinder().visit(tree)
+    class _Rewriter(_nebula_ast.NodeTransformer):
+        def visit_FunctionDef(self, node):
+            self.generic_visit(node)
+            if node.name in async_funcs:
+                return _nebula_ast.copy_location(_nebula_ast.AsyncFunctionDef(
+                    name=node.name, args=node.args, body=node.body,
+                    decorator_list=node.decorator_list, returns=node.returns,
+                    type_comment=getattr(node, "type_comment", None)
+                ), node)
+            return node
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if isinstance(node.func, _nebula_ast.Name):
+                if node.func.id == "input":
+                    call = _nebula_ast.Call(func=_nebula_ast.Name(id="__nebula_input", ctx=_nebula_ast.Load()), args=node.args, keywords=node.keywords)
+                    return _nebula_ast.copy_location(_nebula_ast.Await(value=call), node)
+                if node.func.id in async_funcs:
+                    return _nebula_ast.copy_location(_nebula_ast.Await(value=node), node)
+            return node
+    new_tree = _Rewriter().visit(tree)
+    _nebula_ast.fix_missing_locations(new_tree)
+    return _nebula_ast.unparse(new_tree)
+`);
+      execCode = py.globals.get('_nebula_transform_input')(code);
+    }
+
+    const result = await py.runPythonAsync(execCode);
     if (result !== undefined && result !== null) {
       const str = typeof result.toString === 'function' ? result.toString() : String(result);
       if (str && str !== 'None') {

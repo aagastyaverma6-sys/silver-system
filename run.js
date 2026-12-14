@@ -372,20 +372,16 @@ window.starterSnippets = {
         return;
       }
 
-      // 2. Browser Python (Pyodide) if enabled in Settings/Sidebar or Browser-only engine
-      if (langKey === 'python' && (window.NebulaColab?.isPyodideActive?.() || engine === 'browser')) {
-        const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(code, 'python') : '';
-        if (stdinText === null) {
-          printOutputPanel('[Browser Python] Execution cancelled.');
-          runBtn.classList.remove('is-running');
-          return;
-        }
+      // 2. Browser Python (Pyodide) if enabled in Settings/Sidebar, Browser-only engine, or interactive input() in Auto mode
+      const pyUsesInput = langKey === 'python' && /\binput\s*\(/.test(code);
+      if (langKey === 'python' && (window.NebulaColab?.isPyodideActive?.() || engine === 'browser' || (engine === 'auto' && pyUsesInput))) {
+        if (pyUsesInput) window.switchBottomTab?.('terminal');
         printOutputPanel('[Browser Python] Executing via Pyodide...');
         try {
           await window.executeOnPyodide(code, (txt, isErr) => {
             printOutputPanel(txt.replace(/\n$/, ''), isErr);
             printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
-          }, stdinText);
+          });
           printOutputPanel('[Browser Python] Execution finished.');
         } catch (e) {
           printOutputPanel(`[PYODIDE ERR] ${e.message}`, true);

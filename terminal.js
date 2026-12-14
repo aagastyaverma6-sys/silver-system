@@ -436,9 +436,10 @@
           return false;
         }
         try {
+          const usesInput = /\binput\s*\(/.test(pyCode);
           if (window.NebulaColab?.isRemoteConnected?.()) {
             await window.executeOnColab(pyCode, (txt, isErr) => out(txt.replace(/\n$/, ''), isErr ? 'error' : 'default'));
-          } else if (window.NebulaColab?.isPyodideActive?.()) {
+          } else if (window.NebulaColab?.isPyodideActive?.() || usesInput) {
             await window.executeOnPyodide(pyCode, (txt, isErr) => out(txt.replace(/\n$/, ''), isErr ? 'error' : 'default'));
           } else {
             try {
