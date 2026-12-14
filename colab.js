@@ -242,15 +242,14 @@
     }
   }
 
-  window.executeOnPyodide = async (code, onOutput) => {
+  window.executeOnPyodide = async (code, onOutput, stdinText = '') => {
     const py = await ensurePyodide(onOutput);
 
     // Sync workspace files into /workspace & sys.path so local imports work!
     syncWorkspaceToPyodide(py);
 
-    // Prepare stdin queue from #runtime-stdin if provided, else prompt() synchronously
-    const stdinBox = document.getElementById('runtime-stdin');
-    const presetLines = stdinBox && stdinBox.value ? stdinBox.value.split('\n') : [];
+    // Prepare stdin queue from terminal stdin if provided, else prompt() synchronously
+    const presetLines = stdinText ? String(stdinText).split('\n') : [];
     let stdinIdx = 0;
 
     py.setStdout({

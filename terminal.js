@@ -637,6 +637,78 @@
     return s.lines.slice(startIdx + 1).map(l => l.text).join('\n');
   };
 
+  let activeStdinRequest = null;
+
+  window.requestTerminalStdin = (promptLabel = 'Program is waiting for input (stdin)') => {
+    if (activeStdinRequest) {
+      activeStdinRequest.cancel();
+    }
+    return new Promise((resolve) => {
+      const termInput = document.getElementById('term-input');
+      const promptEl = document.getElementById('term-prompt');
+      const inputLine = termInput?.closest('.input-line');
+
+      if (!termInput) {
+        resolve(window.prompt(promptLabel) ?? '');
+        return;
+      }
+
+      window.switchBottomTab?.('terminal');
+      printTerminal(`[stdin] ${promptLabel} — type input & press Enter (Shift+Enter for more lines, Ctrl+C to cancel)`, 'info');
+
+      const prevPlaceholder = termInput.placeholder;
+      if (promptEl) {
+        promptEl.textContent = 'stdin>';
+        promptEl.classList.add('stdin-prompt');
+      }
+      if (inputLine) inputLine.classList.add('stdin-active');
+      termInput.value = '';
+      termInput.placeholder = 'Type program input and press Enter (Shift+Enter for newline)...';
+      setTimeout(() => termInput.focus(), 20);
+
+      const lines = [];
+      let settled = false;
+
+      const restore = () => {
+        activeStdinRequest = null;
+        if (promptEl) promptEl.classList.remove('stdin-prompt');
+        if (inputLine) inputLine.classList.remove('stdin-active');
+        termInput.value = '';
+        termInput.placeholder = prevPlaceholder;
+        renderTerminalOutput();
+      };
+
+      activeStdinRequest = {
+        pushLine: () => {
+          const val = termInput.value;
+          termInput.value = '';
+          lines.push(val);
+          printTerminal(`stdin> ${val}`, 'cmd');
+        },
+        finish: (includeCurrent = true) => {
+          if (settled) return;
+          settled = true;
+          if (includeCurrent) {
+            const val = termInput.value;
+            if (val.length > 0 || lines.length === 0) {
+              lines.push(val);
+              if (val.length > 0) printTerminal(`stdin> ${val}`, 'cmd');
+            }
+          }
+          const result = lines.join('\n');
+          restore();
+          resolve(result);
+        },
+        cancel: () => {
+          if (settled) return;
+          settled = true;
+          restore();
+          resolve(null);
+        }
+      };
+    });
+  };
+
   function initTerminal() {
     const termInput = document.getElementById('term-input');
     if (!termInput) return;
@@ -647,6 +719,31 @@
     const COMMANDS = ['help', 'ls', 'cd', 'pwd', 'mkdir', 'touch', 'cat', 'echo', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'find', 'tree', 'open', 'node', 'js', 'python', 'py', 'run', 'colab', 'ai', 'theme', 'neofetch', 'whoami', 'uname', 'date', 'env', 'export', 'history', 'clear', 'palette', 'shortcuts', 'zen', 'preview', 'minimap', 'resetlayout'];
 
     termInput.addEventListener('keydown', async (e) => {
+      if (activeStdinRequest) {
+        if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          printTerminal('stdin> ^C', 'error');
+          activeStdinRequest.cancel();
+          return;
+        }
+        if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          activeStdinRequest.finish(false);
+          return;
+        }
+        if (e.key === 'Enter' && e.shiftKey) {
+          e.preventDefault();
+          activeStdinRequest.pushLine();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          activeStdinRequest.finish(true);
+          return;
+        }
+        return;
+      }
+
       const s = getSession();
 
       if (e.ctrlKey && e.key.toLowerCase() === 'l') {

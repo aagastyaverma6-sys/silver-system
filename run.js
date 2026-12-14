@@ -374,12 +374,18 @@ window.starterSnippets = {
 
       // 2. Browser Python (Pyodide) if enabled in Settings/Sidebar or Browser-only engine
       if (langKey === 'python' && (window.NebulaColab?.isPyodideActive?.() || engine === 'browser')) {
+        const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(code, 'python') : '';
+        if (stdinText === null) {
+          printOutputPanel('[Browser Python] Execution cancelled.');
+          runBtn.classList.remove('is-running');
+          return;
+        }
         printOutputPanel('[Browser Python] Executing via Pyodide...');
         try {
           await window.executeOnPyodide(code, (txt, isErr) => {
             printOutputPanel(txt.replace(/\n$/, ''), isErr);
             printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
-          });
+          }, stdinText);
           printOutputPanel('[Browser Python] Execution finished.');
         } catch (e) {
           printOutputPanel(`[PYODIDE ERR] ${e.message}`, true);
@@ -411,6 +417,11 @@ window.starterSnippets = {
       }
 
       const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(code, langKey) : '';
+      if (stdinText === null) {
+        printOutputPanel('[RUNTIME] Execution cancelled.');
+        runBtn.classList.remove('is-running');
+        return;
+      }
       printOutputPanel(`[Runner: ${engine.toUpperCase()}] Executing ${langKey}...`);
 
       window.NebulaProblems?.clearRuntimeErrors?.();
@@ -445,7 +456,7 @@ window.starterSnippets = {
             await window.executeOnPyodide(code, (txt, isErr) => {
               printOutputPanel(txt.replace(/\n$/, ''), isErr);
               printTerminal(txt.replace(/\n$/, ''), isErr ? 'error' : 'default');
-            });
+            }, stdinText);
             printOutputPanel('[Browser Python] Execution finished.');
           } catch (pyErr) {
             printOutputPanel(`[PYODIDE ERR] ${pyErr.message}`, true);

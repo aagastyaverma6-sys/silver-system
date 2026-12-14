@@ -910,6 +910,14 @@ body.is-resizing iframe {
   white-space: nowrap;
 }
 
+.prompt.stdin-prompt {
+  color: var(--accent);
+}
+
+.input-line.stdin-active {
+  background: rgba(88, 166, 255, 0.06);
+}
+
 #term-input {
   flex: 1;
   background: transparent;
