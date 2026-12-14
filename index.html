@@ -558,6 +558,10 @@
             <button class="bottom-tab-btn" data-tab="output" onclick="window.switchBottomTab('output')">
               <span data-icon="cpu" data-size="13"></span><span>OUTPUT</span>
             </button>
+            <button class="bottom-tab-btn" data-tab="problems" onclick="window.switchBottomTab('problems')">
+              <span data-icon="bug" data-size="13"></span><span>PROBLEMS</span>
+              <span id="problems-tab-badge" class="problems-badge" style="display:none;">0</span>
+            </button>
           </div>
           <div id="term-sessions" class="term-sessions"></div>
           <div class="bottom-actions">
@@ -571,7 +575,7 @@
           <div class="terminal-body" id="term-content"></div>
           <div class="input-line">
             <span id="term-prompt" class="prompt">nebula@v3:~$</span>
-            <input type="text" id="term-input" spellcheck="false" autocomplete="off" placeholder="Type 'help', 'neofetch', 'ls', 'node file.js'..." />
+            <input type="text" id="term-input" spellcheck="false" autocomplete="off" placeholder="Type 'help', 'neofetch', 'ls', 'pip install numpy'..." />
           </div>
         </div>
 
@@ -590,6 +594,20 @@
             <div class="term-line term-muted">Colab / Judge0 runtime output will appear here.</div>
           </div>
         </div>
+
+        <div id="pane-problems" class="bottom-pane">
+          <div class="problems-toolbar">
+            <select id="problems-filter" class="nx-select" onchange="window.NebulaProblems?.setFilter(this.value)">
+              <option value="all">All Problems</option>
+              <option value="error">Errors Only</option>
+              <option value="warning">Warnings Only</option>
+            </select>
+            <button class="nx-btn-sm accent" onclick="window.NebulaProblems?.fixAllAutoFixable()">Fix All Auto-Fixable</button>
+            <button class="nx-btn-sm" onclick="window.fixCodeWithAI?.()">AI Fix Active File</button>
+            <button class="nx-btn-sm" onclick="window.NebulaProblems?.scanWorkspaceProblems()">Re-Scan</button>
+          </div>
+          <div id="problems-list" class="problems-list"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -598,6 +616,7 @@
   <footer class="status-bar">
     <div class="sb-left">
       <span class="sb-pill sb-brand" onclick="window.openSettingsModal()">NEBULA v3.0</span>
+      <span id="status-problems" class="sb-item sb-clickable" onclick="window.switchBottomTab('problems')" title="Open Problems Panel">⊗ 0 ⚠ 0</span>
       <span id="status-colab" class="sb-item sb-clickable" onclick="window.switchSidebarView('colab')">Colab: OFF</span>
       <span class="sb-item"><span data-icon="gitBranch" data-size="12"></span><span>main</span></span>
       <span id="status-msg" class="sb-item">Ready</span>
@@ -847,18 +866,19 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=3.9"></script>
-  <script src="shortcuts.js?v=3.9"></script>
-  <script src="colab.js?v=3.9"></script>
-  <script src="packages.js?v=3.9"></script>
-  <script src="terminal.js?v=3.9"></script>
-  <script src="judge0.js?v=3.9"></script>
-  <script src="intellisense.js?v=3.9"></script>
-  <script src="ai-pro.js?v=3.9"></script>
-  <script src="run.js?v=3.9"></script>
-  <script src="notebook.js?v=3.9"></script>
-  <script src="github.js?v=3.9"></script>
-  <script src="agent.js?v=3.9"></script>
-  <script src="app.js?v=3.9"></script>
+  <script src="icons.js?v=4.0"></script>
+  <script src="shortcuts.js?v=4.0"></script>
+  <script src="colab.js?v=4.0"></script>
+  <script src="packages.js?v=4.0"></script>
+  <script src="terminal.js?v=4.0"></script>
+  <script src="judge0.js?v=4.0"></script>
+  <script src="intellisense.js?v=4.0"></script>
+  <script src="problems.js?v=4.0"></script>
+  <script src="ai-pro.js?v=4.0"></script>
+  <script src="run.js?v=4.0"></script>
+  <script src="notebook.js?v=4.0"></script>
+  <script src="github.js?v=4.0"></script>
+  <script src="agent.js?v=4.0"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>

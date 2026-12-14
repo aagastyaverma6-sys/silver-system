@@ -1605,5 +1605,79 @@ body.zen-mode .status-bar {
   border-radius: 999px;
 }
 
+/* VS Code Problems Panel */
+.problems-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+.problems-badge.err { background: rgba(248, 81, 73, 0.22); color: #f85149; }
+.problems-badge.warn { background: rgba(210, 153, 34, 0.22); color: #d29922; }
+.sb-err { color: #f85149; font-weight: 600; }
+.sb-warn { color: #d29922; font-weight: 600; }
+
+.problems-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  flex-shrink: 0;
+}
+.problems-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.problem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.problem-row.problem-error { border-left-color: #f85149; }
+.problem-row.problem-warning { border-left-color: #d29922; }
+.problem-row:hover { background: var(--panel-hover); }
+.problem-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.problem-error .problem-sev { color: #f85149; font-weight: 700; }
+.problem-warning .problem-sev { color: #d29922; font-weight: 700; }
+.problem-msg {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.problem-loc {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.problem-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 
 

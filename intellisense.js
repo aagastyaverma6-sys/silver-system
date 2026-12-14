@@ -1162,15 +1162,6 @@
   function init(editor) {
     registerProviders();
     applyToEditor(editor);
-    const ed = editor || window.editor;
-    if (ed) {
-      refreshDiagnostics(ed.getModel());
-      ed.onDidChangeModelContent(() => {
-        clearTimeout(diagTimer);
-        diagTimer = setTimeout(() => refreshDiagnostics(ed.getModel()), 450);
-      });
-      ed.onDidChangeModelLanguage(() => refreshDiagnostics(ed.getModel()));
-    }
   }
 
   window.NebulaIntelliSense = {

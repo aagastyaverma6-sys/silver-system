@@ -413,11 +413,13 @@ window.starterSnippets = {
       const stdinText = window.getRuntimeStdin ? await window.getRuntimeStdin(code, langKey) : '';
       printOutputPanel(`[Runner: ${engine.toUpperCase()}] Executing ${langKey}...`);
 
+      window.NebulaProblems?.clearRuntimeErrors?.();
       try {
         const res = await window.runCodeWithEngine(code, langKey, stdinText, engine);
         if (res.compile_output) {
           printTerminal(res.compile_output, 'error');
           printOutputPanel(res.compile_output, true);
+          window.NebulaProblems?.reportRuntimeError?.(res.compile_output);
         }
         if (res.stdout) {
           printTerminal(res.stdout, 'success');
@@ -426,7 +428,8 @@ window.starterSnippets = {
         if (res.stderr) {
           printTerminal(res.stderr, 'error');
           printOutputPanel(res.stderr, true);
-          printTerminal("[SYS] Tip: Press Ctrl+Shift+G for AI Fix Ghost.", 'info');
+          window.NebulaProblems?.reportRuntimeError?.(res.stderr);
+          printTerminal("[SYS] Tip: Press Ctrl+Shift+G for AI Fix Ghost or check the Problems tab.", 'info');
         }
         if (res.message) {
           printTerminal(res.message, 'warn');
@@ -447,6 +450,7 @@ window.starterSnippets = {
           } catch (pyErr) {
             printOutputPanel(`[PYODIDE ERR] ${pyErr.message}`, true);
             printTerminal(`[PYODIDE ERR] ${pyErr.message}`, 'error');
+            window.NebulaProblems?.reportRuntimeError?.(pyErr.message);
           }
         } else if (langKey === 'javascript') {
           printOutputPanel(`[Cloud runner unavailable: ${e.message}] Falling back to Browser JS...`);
@@ -455,6 +459,7 @@ window.starterSnippets = {
           } catch (jsErr) {
             printOutputPanel(`[JS ERR] ${jsErr.message}`, true);
             printTerminal(`[JS ERR] ${jsErr.message}`, 'error');
+            window.NebulaProblems?.reportRuntimeError?.(jsErr.message);
           }
         } else {
           printTerminal(`[ERR] ${e?.message || 'Runtime failure or network blocked.'}`, 'error');

@@ -500,7 +500,7 @@
     }
 
     window.NebulaNotebook?.onFileLoaded(f.name, f.content || '');
-    window.NebulaIntelliSense?.refreshDiagnostics?.(window.editor.getModel());
+    window.NebulaProblems?.scanWorkspaceProblems?.();
     setStatus(`Opened ${f.name}`);
   }
 
@@ -1130,6 +1130,7 @@
         fontLigatures: layoutState.fontLigatures !== false,
         minimap: { enabled: !!layoutState.minimap },
         wordWrap: layoutState.wordWrap,
+        lightbulb: { enabled: 'on' },
         smoothScrolling: true,
         cursorBlinking: 'smooth',
         cursorSmoothCaretAnimation: 'on',
@@ -1137,6 +1138,7 @@
       });
 
       window.NebulaIntelliSense?.init(window.editor);
+      window.NebulaProblems?.init(window.editor);
 
       window.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => window.openCommandPalette(''));
       window.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => window.openCommandPalette('>'));
