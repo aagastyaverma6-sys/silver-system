@@ -710,6 +710,66 @@
     });
   };
 
+  // Real-time single-line interactive prompt (for Python input("...") as it executes!)
+  window.__nebulaRequestLine = (promptText = '') => {
+    if (activeStdinRequest) {
+      activeStdinRequest.cancel();
+    }
+    return new Promise((resolve) => {
+      const termInput = document.getElementById('term-input');
+      const promptEl = document.getElementById('term-prompt');
+      const inputLine = termInput?.closest('.input-line');
+
+      if (!termInput) {
+        resolve(window.prompt(promptText || 'input():'));
+        return;
+      }
+
+      window.switchBottomTab?.('terminal');
+
+      const displayPrompt = promptText || 'input>';
+      const prevPlaceholder = termInput.placeholder;
+      if (promptEl) {
+        promptEl.textContent = displayPrompt;
+        promptEl.classList.add('stdin-prompt');
+      }
+      if (inputLine) inputLine.classList.add('stdin-active');
+      termInput.value = '';
+      termInput.placeholder = 'Type input and press Enter...';
+      setTimeout(() => termInput.focus(), 10);
+
+      let settled = false;
+      const restore = () => {
+        activeStdinRequest = null;
+        if (promptEl) promptEl.classList.remove('stdin-prompt');
+        if (inputLine) inputLine.classList.remove('stdin-active');
+        termInput.value = '';
+        termInput.placeholder = prevPlaceholder;
+        renderTerminalOutput();
+      };
+
+      activeStdinRequest = {
+        pushLine: () => {
+          activeStdinRequest.finish(true);
+        },
+        finish: () => {
+          if (settled) return;
+          settled = true;
+          const val = termInput.value;
+          printTerminal(`${promptText ? promptText : 'input> '}${val}`, 'cmd');
+          restore();
+          resolve(val);
+        },
+        cancel: () => {
+          if (settled) return;
+          settled = true;
+          restore();
+          resolve(null);
+        }
+      };
+    });
+  };
+
   function initTerminal() {
     const termInput = document.getElementById('term-input');
     if (!termInput) return;
