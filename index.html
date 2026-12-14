@@ -6,7 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NebulaX v3.0 | Pro Cloud IDE</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%25%27 stop-color=%27%2358a6ff%27/%3E%3Cstop offset=%27100%25%27 stop-color=%27%23a371f7%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0e14%27/%3E%3Cpath d=%27M18 46V18l28 28V18%27 stroke=%27url(%23g)%27 stroke-width=%277%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 fill=%27none%27/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=3.7" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&family=Source+Code+Pro:wght@300;400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css?v=3.8" />
   <script src="vs/loader.js"></script>
 </head>
 <body>
@@ -596,10 +599,11 @@
     <div class="nx-modal settings-card">
       <div class="modal-head">
         <span data-icon="settings" data-size="16"></span>
-        <h3>Settings &amp; Themes</h3>
+        <h3>Settings, Fonts &amp; IntelliSense</h3>
         <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
       </div>
       <div class="settings-body">
+        <div class="settings-section-title">Appearance &amp; Theme</div>
         <label class="setting-row">
           <span>Color Theme</span>
           <select id="setting-theme" class="nx-select">
@@ -610,10 +614,56 @@
             <option value="light-pro">Light Pro</option>
           </select>
         </label>
+
+        <div class="settings-section-title">Font &amp; Typography</div>
         <label class="setting-row">
-          <span>Editor Font Size (px)</span>
-          <input id="setting-fontsize" type="number" min="10" max="26" class="nx-input small" />
+          <span>Font Family</span>
+          <select id="setting-fontfamily" class="nx-select">
+            <option value="'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace">JetBrains Mono</option>
+            <option value="'Fira Code', monospace">Fira Code</option>
+            <option value="'Cascadia Code', monospace">Cascadia Code</option>
+            <option value="'Source Code Pro', monospace">Source Code Pro</option>
+            <option value="'IBM Plex Mono', monospace">IBM Plex Mono</option>
+            <option value="Consolas, 'Courier New', monospace">Consolas</option>
+            <option value="monospace">System Monospace</option>
+          </select>
         </label>
+        <label class="setting-row">
+          <span>Font Size (px)</span>
+          <input id="setting-fontsize" type="number" min="10" max="28" class="nx-input small" />
+        </label>
+        <label class="setting-row">
+          <span>Font Weight</span>
+          <select id="setting-fontweight" class="nx-select">
+            <option value="300">Light (300)</option>
+            <option value="400">Regular (400)</option>
+            <option value="500">Medium (500)</option>
+            <option value="600">SemiBold (600)</option>
+            <option value="700">Bold (700)</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>Line Height (px, 0 = Auto)</span>
+          <input id="setting-lineheight" type="number" min="0" max="48" class="nx-input small" />
+        </label>
+        <label class="setting-row">
+          <span>Letter Spacing (px)</span>
+          <input id="setting-letterspacing" type="number" min="-1" max="6" step="0.5" class="nx-input small" />
+        </label>
+        <label class="setting-row">
+          <span>Font Ligatures (=&gt;, !==, ===)</span>
+          <input id="setting-ligatures" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Tab Size (Spaces)</span>
+          <select id="setting-tabsize" class="nx-select">
+            <option value="2">2 Spaces</option>
+            <option value="4">4 Spaces</option>
+            <option value="8">8 Spaces</option>
+          </select>
+        </label>
+
+        <div class="settings-section-title">Editor &amp; Behavior</div>
         <label class="setting-row">
           <span>Word Wrap</span>
           <input id="setting-wrap" type="checkbox" />
@@ -626,6 +676,62 @@
           <span>Auto-Save Workspace</span>
           <input id="setting-autosave" type="checkbox" />
         </label>
+
+        <div class="settings-section-title">IntelliSense &amp; Autocomplete</div>
+        <label class="setting-row">
+          <span>Autocomplete (Master)</span>
+          <input id="setting-is-autocomplete" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Quick Suggestions While Typing</span>
+          <input id="setting-is-quick" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Parameter Hints (Signature Help)</span>
+          <input id="setting-is-params" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Hover Documentation Tooltips</span>
+          <input id="setting-is-hover" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Code Snippets &amp; Emmet</span>
+          <input id="setting-is-snippets" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Tab Completion</span>
+          <input id="setting-is-tab" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Cross-File Workspace Symbols</span>
+          <input id="setting-is-vfs" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Auto-Close Brackets &amp; Quotes</span>
+          <input id="setting-is-autoclose" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Linked HTML/JSX Tag Editing</span>
+          <input id="setting-is-linked" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Bracket Pair Colorization</span>
+          <input id="setting-is-brackets" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Indentation Guides</span>
+          <input id="setting-is-guides" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Format on Paste &amp; Type</span>
+          <input id="setting-is-format" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Inlay Hints</span>
+          <input id="setting-is-inlay" type="checkbox" />
+        </label>
+
+        <div class="settings-section-title">Code Execution &amp; Runtime</div>
         <label class="setting-row">
           <span>Code Runner API</span>
           <select id="setting-runner" class="nx-select">
@@ -640,6 +746,7 @@
           <span>Use Pyodide for .py Files</span>
           <input id="setting-pyodide" type="checkbox" />
         </label>
+
         <button class="nx-btn-full" onclick="window.resetLayout(); window.closeAllModals();">Reset IDE Layout to Defaults</button>
       </div>
     </div>
@@ -683,16 +790,17 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=3.7"></script>
-  <script src="shortcuts.js?v=3.7"></script>
-  <script src="colab.js?v=3.7"></script>
-  <script src="terminal.js?v=3.7"></script>
-  <script src="judge0.js?v=3.7"></script>
-  <script src="ai-pro.js?v=3.7"></script>
-  <script src="run.js?v=3.7"></script>
-  <script src="notebook.js?v=3.7"></script>
-  <script src="github.js?v=3.7"></script>
-  <script src="agent.js?v=3.7"></script>
-  <script src="app.js?v=3.7"></script>
+  <script src="icons.js?v=3.8"></script>
+  <script src="shortcuts.js?v=3.8"></script>
+  <script src="colab.js?v=3.8"></script>
+  <script src="terminal.js?v=3.8"></script>
+  <script src="judge0.js?v=3.8"></script>
+  <script src="intellisense.js?v=3.8"></script>
+  <script src="ai-pro.js?v=3.8"></script>
+  <script src="run.js?v=3.8"></script>
+  <script src="notebook.js?v=3.8"></script>
+  <script src="github.js?v=3.8"></script>
+  <script src="agent.js?v=3.8"></script>
+  <script src="app.js?v=3.8"></script>
 </body>
 </html>

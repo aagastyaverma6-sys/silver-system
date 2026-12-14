@@ -69,7 +69,12 @@
     zenMode: false,
     minimap: true,
     wordWrap: 'on',
+    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
     fontSize: 14,
+    fontWeight: '400',
+    lineHeight: 0,
+    letterSpacing: 0,
+    fontLigatures: true,
     tabSize: 2,
     autoSave: true,
     theme: 'nebula-midnight'
@@ -221,9 +226,17 @@
       window.editor.updateOptions({
         minimap: { enabled: !!layoutState.minimap },
         wordWrap: layoutState.wordWrap,
-        fontSize: layoutState.fontSize,
-        tabSize: layoutState.tabSize
+        fontFamily: layoutState.fontFamily || layoutDefaults.fontFamily,
+        fontSize: Number(layoutState.fontSize) || 14,
+        fontWeight: String(layoutState.fontWeight || '400'),
+        lineHeight: Number(layoutState.lineHeight) || 0,
+        letterSpacing: Number(layoutState.letterSpacing) || 0,
+        fontLigatures: layoutState.fontLigatures !== false,
+        tabSize: Number(layoutState.tabSize) || 2
       });
+      if (window.monaco?.editor?.remeasureFonts) {
+        window.monaco.editor.remeasureFonts();
+      }
       window.editor.layout();
     }
   }
@@ -897,14 +910,38 @@
     if (!overlay) return;
     overlay.style.display = 'flex';
     document.getElementById('setting-theme').value = layoutState.theme;
-    document.getElementById('setting-fontsize').value = layoutState.fontSize;
-    document.getElementById('setting-wrap').checked = layoutState.wordWrap === 'on';
-    document.getElementById('setting-minimap').checked = !!layoutState.minimap;
-    document.getElementById('setting-autosave').checked = !!layoutState.autoSave;
-    const runnerEl = document.getElementById('setting-runner');
-    if (runnerEl) runnerEl.value = localStorage.getItem('nebula_runner_engine') || 'auto';
-    const pyodideEl = document.getElementById('setting-pyodide');
-    if (pyodideEl) pyodideEl.checked = !!window.NebulaColab?.isPyodideActive?.();
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+
+    setVal('setting-fontfamily', layoutState.fontFamily || layoutDefaults.fontFamily);
+    setVal('setting-fontsize', layoutState.fontSize);
+    setVal('setting-fontweight', String(layoutState.fontWeight || '400'));
+    setVal('setting-lineheight', layoutState.lineHeight || 0);
+    setVal('setting-letterspacing', layoutState.letterSpacing || 0);
+    setChk('setting-ligatures', layoutState.fontLigatures !== false);
+    setVal('setting-tabsize', String(layoutState.tabSize || 2));
+
+    setChk('setting-wrap', layoutState.wordWrap === 'on');
+    setChk('setting-minimap', layoutState.minimap);
+    setChk('setting-autosave', layoutState.autoSave);
+
+    const is = window.NebulaIntelliSense?.getSettings?.() || {};
+    setChk('setting-is-autocomplete', is.autocomplete);
+    setChk('setting-is-quick', is.quickSuggestions);
+    setChk('setting-is-params', is.parameterHints);
+    setChk('setting-is-hover', is.hoverDocs);
+    setChk('setting-is-snippets', is.snippets);
+    setChk('setting-is-tab', is.tabCompletion);
+    setChk('setting-is-vfs', is.vfsSymbols);
+    setChk('setting-is-autoclose', is.autoClose);
+    setChk('setting-is-linked', is.linkedEditing);
+    setChk('setting-is-brackets', is.bracketColors);
+    setChk('setting-is-guides', is.indentGuides);
+    setChk('setting-is-format', is.formatOnPaste);
+    setChk('setting-is-inlay', is.inlayHints);
+
+    setVal('setting-runner', localStorage.getItem('nebula_runner_engine') || 'auto');
+    setChk('setting-pyodide', window.NebulaColab?.isPyodideActive?.());
   };
 
   window.closeAllModals = () => {
@@ -951,8 +988,38 @@
 
     // Settings bindings
     document.getElementById('setting-theme')?.addEventListener('change', (e) => window.applyTheme(e.target.value));
+    document.getElementById('setting-fontfamily')?.addEventListener('change', (e) => {
+      layoutState.fontFamily = e.target.value;
+      applyLayoutState();
+      persistLayout();
+    });
     document.getElementById('setting-fontsize')?.addEventListener('change', (e) => {
-      layoutState.fontSize = Number(e.target.value) || 14;
+      layoutState.fontSize = Math.max(10, Math.min(28, Number(e.target.value) || 14));
+      applyLayoutState();
+      persistLayout();
+    });
+    document.getElementById('setting-fontweight')?.addEventListener('change', (e) => {
+      layoutState.fontWeight = e.target.value;
+      applyLayoutState();
+      persistLayout();
+    });
+    document.getElementById('setting-lineheight')?.addEventListener('change', (e) => {
+      layoutState.lineHeight = Math.max(0, Math.min(48, Number(e.target.value) || 0));
+      applyLayoutState();
+      persistLayout();
+    });
+    document.getElementById('setting-letterspacing')?.addEventListener('change', (e) => {
+      layoutState.letterSpacing = Number(e.target.value) || 0;
+      applyLayoutState();
+      persistLayout();
+    });
+    document.getElementById('setting-ligatures')?.addEventListener('change', (e) => {
+      layoutState.fontLigatures = e.target.checked;
+      applyLayoutState();
+      persistLayout();
+    });
+    document.getElementById('setting-tabsize')?.addEventListener('change', (e) => {
+      layoutState.tabSize = Number(e.target.value) || 2;
       applyLayoutState();
       persistLayout();
     });
@@ -970,6 +1037,28 @@
       layoutState.autoSave = e.target.checked;
       persistLayout();
     });
+
+    const isBindings = {
+      'setting-is-autocomplete': 'autocomplete',
+      'setting-is-quick': 'quickSuggestions',
+      'setting-is-params': 'parameterHints',
+      'setting-is-hover': 'hoverDocs',
+      'setting-is-snippets': 'snippets',
+      'setting-is-tab': 'tabCompletion',
+      'setting-is-vfs': 'vfsSymbols',
+      'setting-is-autoclose': 'autoClose',
+      'setting-is-linked': 'linkedEditing',
+      'setting-is-brackets': 'bracketColors',
+      'setting-is-guides': 'indentGuides',
+      'setting-is-format': 'formatOnPaste',
+      'setting-is-inlay': 'inlayHints'
+    };
+    Object.entries(isBindings).forEach(([elId, key]) => {
+      document.getElementById(elId)?.addEventListener('change', (e) => {
+        window.NebulaIntelliSense?.setSetting(key, e.target.checked);
+      });
+    });
+
     document.getElementById('setting-runner')?.addEventListener('change', (e) => {
       localStorage.setItem('nebula_runner_engine', e.target.value);
       window.showToast(`Code Runner Engine: ${e.target.options[e.target.selectedIndex]?.text || e.target.value}`, 'info');
@@ -1012,21 +1101,22 @@
       window.editor = monaco.editor.create(document.getElementById('editor'), {
         theme: layoutState.theme === 'light-pro' ? 'vs' : layoutState.theme,
         automaticLayout: true,
-        fontSize: layoutState.fontSize,
-        tabSize: layoutState.tabSize,
-        fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-        fontLigatures: true,
+        fontSize: Number(layoutState.fontSize) || 14,
+        tabSize: Number(layoutState.tabSize) || 2,
+        fontFamily: layoutState.fontFamily || layoutDefaults.fontFamily,
+        fontWeight: String(layoutState.fontWeight || '400'),
+        lineHeight: Number(layoutState.lineHeight) || 0,
+        letterSpacing: Number(layoutState.letterSpacing) || 0,
+        fontLigatures: layoutState.fontLigatures !== false,
         minimap: { enabled: !!layoutState.minimap },
-        suggestOnTriggerCharacters: true,
-        quickSuggestions: true,
-        bracketPairColorization: { enabled: true },
-        guides: { indentation: true, bracketPairs: true },
         wordWrap: layoutState.wordWrap,
         smoothScrolling: true,
         cursorBlinking: 'smooth',
         cursorSmoothCaretAnimation: 'on',
         padding: { top: 10 }
       });
+
+      window.NebulaIntelliSense?.init(window.editor);
 
       window.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => window.openCommandPalette(''));
       window.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => window.openCommandPalette('>'));
