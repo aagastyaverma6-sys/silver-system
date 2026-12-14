@@ -216,9 +216,14 @@ window.starterSnippets = {
       return `<img${pre}src="${encoded}"${post}>`;
     });
 
+    const cdnMap = window.NebulaPackages?.getNpmCdnMap?.() || {};
+    const importMapTag = Object.keys(cdnMap).length
+      ? `<script type="importmap">${JSON.stringify({ imports: cdnMap })}</script>`
+      : '';
+
     const injected = /<\/head>/i.test(code)
-      ? code.replace(/<\/head>/i, `${CONSOLE_BRIDGE}</head>`)
-      : `${CONSOLE_BRIDGE}${code}`;
+      ? code.replace(/<\/head>/i, `${importMapTag}${CONSOLE_BRIDGE}</head>`)
+      : `${importMapTag}${CONSOLE_BRIDGE}${code}`;
 
     return { html: injected, sourceName: htmlFile?.name || activeName || 'preview' };
   }

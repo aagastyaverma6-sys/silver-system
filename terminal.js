@@ -465,7 +465,11 @@
         else if (sub === 'list') window.NebulaPackages?.pipList(out, false);
         else if (sub === 'freeze') window.NebulaPackages?.pipList(out, true);
         else if (sub === 'show') await window.NebulaPackages?.pipShow(args[1], out);
-        else out('Usage: pip [install <pkg> | install -r requirements.txt | uninstall <pkg> | list | freeze | show <pkg>]', 'info');
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('pip', args.slice(1).join(' ')) || [];
+          if (!res.length) out('No PyPI matches found.', 'muted');
+          else res.forEach(r => out(`${r.name} (${r.version}) - ${r.desc}`, 'info'));
+        } else out('Usage: pip [install <pkg> | install -r requirements.txt | uninstall <pkg> | list | freeze | show <pkg> | search <query>]', 'info');
         break;
       }
 
@@ -495,10 +499,14 @@
         if (sub === 'install' || sub === 'i' || sub === 'add') await window.NebulaPackages?.npmInstall(args.slice(1), out);
         else if (sub === 'uninstall' || sub === 'rm' || sub === 'remove') window.NebulaPackages?.npmUninstall(args[1], out);
         else if (sub === 'list' || sub === 'ls') window.NebulaPackages?.npmList(out);
-        else if (sub === 'init') {
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('npm', args.slice(1).join(' ')) || [];
+          if (!res.length) out('No npm matches found.', 'muted');
+          else res.forEach(r => out(`${r.name}@${r.version} - ${r.desc}`, 'info'));
+        } else if (sub === 'init') {
           window.vfsWriteFile?.('package.json', JSON.stringify({ name: 'nebulax-app', version: '1.0.0', type: 'module', dependencies: {} }, null, 2) + '\n');
           out('Wrote package.json', 'success');
-        } else out('Usage: npm [install <pkg> | uninstall <pkg> | list | init]', 'info');
+        } else out('Usage: npm [install <pkg> | uninstall <pkg> | list | search <query> | init]', 'info');
         break;
       }
 
@@ -506,14 +514,84 @@
         const sub = (args[0] || '').toLowerCase();
         if (sub === 'add' && args[1]) await window.NebulaPackages?.cargoAdd(args[1], out);
         else if ((sub === 'remove' || sub === 'rm') && args[1]) window.NebulaPackages?.cargoRemove(args[1], out);
-        else out('Usage: cargo [add <crate> | remove <crate>]', 'info');
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('cargo', args.slice(1).join(' ')) || [];
+          res.forEach(r => out(`${r.name} = "${r.version}" - ${r.desc}`, 'info'));
+        } else out('Usage: cargo [add <crate> | remove <crate> | search <query>]', 'info');
         break;
       }
 
       case 'go': {
         const sub = (args[0] || '').toLowerCase();
-        if (sub === 'get' && args[1]) window.NebulaPackages?.goGet(args[1], out);
-        else out('Usage: go get <module>', 'info');
+        if (sub === 'get' && args[1]) await window.NebulaPackages?.goGet(args[1], out);
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('go', args.slice(1).join(' ')) || [];
+          res.forEach(r => out(`${r.name} - ${r.desc}`, 'info'));
+        } else out('Usage: go [get <module> | search <query>]', 'info');
+        break;
+      }
+
+      case 'gem': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'install' && args[1]) await window.NebulaPackages?.gemInstall(args[1], out);
+        else if (sub === 'uninstall' && args[1]) window.NebulaPackages?.gemUninstall(args[1], out);
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('gem', args.slice(1).join(' ')) || [];
+          res.forEach(r => out(`${r.name} (${r.version}) - ${r.desc}`, 'info'));
+        } else out('Usage: gem [install <gem> | uninstall <gem> | search <query>]', 'info');
+        break;
+      }
+
+      case 'composer': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'require' && args[1]) await window.NebulaPackages?.composerRequire(args[1], out);
+        else if (sub === 'remove' && args[1]) window.NebulaPackages?.composerRemove(args[1], out);
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('composer', args.slice(1).join(' ')) || [];
+          res.forEach(r => out(`${r.name} - ${r.desc}`, 'info'));
+        } else out('Usage: composer [require <vendor/pkg> | remove <vendor/pkg> | search <query>]', 'info');
+        break;
+      }
+
+      case 'mvn':
+      case 'maven': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'add' && args[1]) await window.NebulaPackages?.mavenAdd(args[1], out);
+        else if (sub === 'remove' && args[1]) window.NebulaPackages?.mavenRemove(args[1], out);
+        else if (sub === 'search' && args[1]) {
+          const res = await window.NebulaPackages?.searchRegistry('maven', args.slice(1).join(' ')) || [];
+          res.forEach(r => out(`${r.name}:${r.version}`, 'info'));
+        } else out('Usage: mvn [add <group:artifact> | remove <group:artifact> | search <query>]', 'info');
+        break;
+      }
+
+      case 'nuget': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'install' && args[1]) await window.NebulaPackages?.nugetInstall(args[1], out);
+        else if (sub === 'remove' && args[1]) window.NebulaPackages?.nugetRemove(args[1], out);
+        else out('Usage: nuget [install <pkg> | remove <pkg>]', 'info');
+        break;
+      }
+
+      case 'pub': {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'add' && args[1]) await window.NebulaPackages?.pubAdd(args[1], out);
+        else if (sub === 'remove' && args[1]) window.NebulaPackages?.pubRemove(args[1], out);
+        else out('Usage: pub [add <pkg> | remove <pkg>]', 'info');
+        break;
+      }
+
+      case 'pkg': {
+        const sub = (args[0] || '').toLowerCase();
+        const eco = (args[1] || '').toLowerCase();
+        const arg = args.slice(2).join(' ');
+        if (sub === 'search' && eco && arg) {
+          const res = await window.NebulaPackages?.searchRegistry(eco, arg) || [];
+          if (!res.length) out(`No matches in ${eco}.`, 'muted');
+          else res.forEach(r => out(`${r.name} (${r.version}) - ${r.desc}`, 'info'));
+        } else if (sub === 'install' && eco && arg) {
+          await window.NebulaPackages?.installByEco(eco, arg, out);
+        } else out('Usage: pkg [search|install] <pip|npm|cargo|go|maven|gem|composer|nuget|pub|cdnjs> <name>', 'info');
         break;
       }
 
