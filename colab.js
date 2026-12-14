@@ -483,7 +483,9 @@ def _nebula_transform_input(src):
           else window.printTerminal?.(errText, 'error');
         } else if (msg.msg_type === 'input_request') {
           const promptStr = msg.content?.prompt || 'Input:';
-          const answer = await window.promptRuntimeInput(promptStr);
+          const answer = window.__nebulaRequestLine
+            ? (await window.__nebulaRequestLine(promptStr)) ?? ''
+            : await window.promptRuntimeInput(promptStr);
           if (ws.readyState === 1) {
             ws.send(JSON.stringify({
               header: {
