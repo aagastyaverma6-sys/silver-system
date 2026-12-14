@@ -213,27 +213,15 @@
       <section id="view-ai" class="sidebar-view">
         <div class="sidebar-header">
           <span>AI COPILOT</span>
-          <button class="icon-btn-sm" onclick="window.openPromptLibrary()" title="Prompt Library (Alt+P)" data-icon="book" data-size="14"></button>
+          <div class="sidebar-actions">
+            <button class="icon-btn-sm" onclick="window.openPromptLibrary()" title="Prompt Library (Alt+P)" data-icon="book" data-size="14"></button>
+            <button class="icon-btn-sm" onclick="window.openAISettingsModal()" title="AI Settings, API Keys &amp; Custom Models" data-icon="settings" data-size="14"></button>
+          </div>
         </div>
         <div class="sidebar-pad ai-sidebar-body">
           <div class="ai-auth-box">
             <div class="ai-input-row">
-              <input id="ai-key" class="nx-input" type="password" placeholder="Gemini API Key" />
-              <button id="save-key" class="nx-btn-sm" data-icon="key" data-size="13" title="Save API Key"></button>
-            </div>
-            <div class="ai-input-row">
-              <input id="ai-proxy" class="nx-input" type="text" placeholder="Optional CORS Proxy URL" />
-              <button id="save-proxy" class="nx-btn-sm" data-icon="check" data-size="13" title="Save Proxy"></button>
-            </div>
-            <div class="ai-input-row">
-              <select id="ai-model-select" class="nx-select" style="width:100%;" title="Select Gemini Model">
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Recommended)</option>
-                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
-                <option value="gemini-hydrogen-4">Gemini Hydrogen 4</option>
-                <option value="gemini-argon-4">Gemini Argon 4</option>
-                <option value="gemini-carbon-4">Gemini Carbon 4</option>
-                <option value="gemini-neon-4">Gemini Neon 4</option>
-              </select>
+              <select id="ai-model-select" class="nx-select" style="width:100%;" title="Select AI Model"></select>
             </div>
           </div>
 
@@ -260,7 +248,7 @@
 
           <div class="ai-chat-wrap">
             <div id="ai-chat-log" class="ai-chat-log">
-              <div class="ai-msg ai-msg-assistant">NebulaX v3 AI Copilot ready. Ask anything about your active file!</div>
+              <div class="ai-msg ai-msg-assistant">NebulaX v3 AI Copilot ready. Click the gear icon (top-right) to add API keys &amp; custom models!</div>
             </div>
             <div class="ai-chat-input-row">
               <input id="ai-chat-input" class="nx-input" placeholder="Ask AI about active file..." />
@@ -275,20 +263,13 @@
         <div class="sidebar-header">
           <span>AI AGENT <span id="agent-status-badge" class="agent-status-badge">READY</span></span>
           <div class="sidebar-actions">
-            <button class="icon-btn-sm" onclick="window.switchSidebarView('ai')" title="Configure Gemini Key & Proxy" data-icon="key" data-size="13"></button>
+            <button class="icon-btn-sm" onclick="window.openAISettingsModal()" title="AI Settings, API Keys &amp; Custom Models" data-icon="settings" data-size="13"></button>
             <button class="icon-btn-sm" onclick="window.clearAgentLog()" title="Clear Agent Log" data-icon="trash" data-size="13"></button>
           </div>
         </div>
         <div class="sidebar-pad agent-body">
           <div class="ai-input-row">
-            <select id="agent-model-select" class="nx-select" style="width:100%;" title="Select Agent Gemini Model">
-              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Recommended)</option>
-              <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
-              <option value="gemini-hydrogen-4">Gemini Hydrogen 4</option>
-              <option value="gemini-argon-4">Gemini Argon 4</option>
-              <option value="gemini-carbon-4">Gemini Carbon 4</option>
-              <option value="gemini-neon-4">Gemini Neon 4</option>
-            </select>
+            <select id="agent-model-select" class="nx-select" style="width:100%;" title="Select Agent AI Model"></select>
           </div>
           <div class="agent-presets">
             <button class="agent-chip" onclick="window.runAIAgent('Build a modern responsive SaaS analytics dashboard with charts, dark mode toggle, and interactive filters using index.html, src/styles.css, and src/app.js, then run and verify it')">Dashboard</button>
@@ -847,6 +828,64 @@
     </div>
   </div>
 
+  <!-- AI Provider Keys, CORS Proxy & Custom Models Modal -->
+  <div id="ai-settings-overlay" class="modal-overlay">
+    <div class="nx-modal settings-card">
+      <div class="modal-head">
+        <span data-icon="ai" data-size="16"></span>
+        <h3>AI Providers, API Keys &amp; Custom Models</h3>
+        <button class="icon-btn-sm" onclick="window.closeAllModals()" data-icon="x" data-size="15"></button>
+      </div>
+      <div class="settings-body">
+        <div class="settings-section-title">Provider API Keys (BYOK)</div>
+        <div class="colab-field">
+          <label>Google Gemini API Key</label>
+          <input id="ai-set-gemini-key" class="nx-input" type="password" placeholder="AIza..." />
+        </div>
+        <div class="colab-field">
+          <label>OpenRouter API Key</label>
+          <input id="ai-set-openrouter-key" class="nx-input" type="password" placeholder="sk-or-v1-..." />
+        </div>
+        <div class="colab-field">
+          <label>OpenAI API Key</label>
+          <input id="ai-set-openai-key" class="nx-input" type="password" placeholder="sk-..." />
+        </div>
+        <div class="colab-field">
+          <label>Anthropic Claude API Key</label>
+          <input id="ai-set-claude-key" class="nx-input" type="password" placeholder="sk-ant-..." />
+        </div>
+        <div class="colab-field">
+          <label>Optional CORS Proxy URL (shared with Colab)</label>
+          <input id="ai-set-proxy" class="nx-input" type="text" placeholder="https://corsproxy.io/?" />
+        </div>
+        <button id="ai-set-save-keys" class="nx-btn-full accent" onclick="window.NebulaAI?.saveAISettingsFromModal()">Save API Keys &amp; Proxy</button>
+
+        <div class="settings-section-title">Add Your Own Model</div>
+        <div class="colab-field">
+          <label>Provider</label>
+          <select id="ai-custom-provider" class="nx-select" style="width:100%;">
+            <option value="openrouter">OpenRouter API</option>
+            <option value="openai">OpenAI API</option>
+            <option value="claude">Anthropic Claude API</option>
+            <option value="gemini">Google Gemini API</option>
+          </select>
+        </div>
+        <div class="colab-field">
+          <label>Model ID (exact API model string)</label>
+          <input id="ai-custom-model-id" class="nx-input" type="text" placeholder="e.g. anthropic/claude-3.7-sonnet, gpt-4o, deepseek/deepseek-r1" />
+        </div>
+        <div class="colab-field">
+          <label>Display Name (optional)</label>
+          <input id="ai-custom-model-label" class="nx-input" type="text" placeholder="e.g. Claude 3.7 Sonnet (OpenRouter)" />
+        </div>
+        <button class="nx-btn-full" onclick="window.NebulaAI?.addCustomModelFromModal()">+ Add Custom Model</button>
+
+        <div class="settings-section-title">Your Custom Models</div>
+        <div id="ai-custom-models-list" class="pkg-installed-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Interactive Runtime Stdin Modal -->
   <div id="stdin-overlay" class="modal-overlay">
     <div class="nx-modal settings-card">
@@ -866,19 +905,19 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=4.0"></script>
-  <script src="shortcuts.js?v=4.0"></script>
-  <script src="colab.js?v=4.0"></script>
-  <script src="packages.js?v=4.0"></script>
-  <script src="terminal.js?v=4.0"></script>
-  <script src="judge0.js?v=4.0"></script>
-  <script src="intellisense.js?v=4.0"></script>
-  <script src="problems.js?v=4.0"></script>
-  <script src="ai-pro.js?v=4.0"></script>
-  <script src="run.js?v=4.0"></script>
-  <script src="notebook.js?v=4.0"></script>
-  <script src="github.js?v=4.0"></script>
-  <script src="agent.js?v=4.0"></script>
-  <script src="app.js?v=4.0"></script>
+  <script src="icons.js?v=4.1"></script>
+  <script src="shortcuts.js?v=4.1"></script>
+  <script src="colab.js?v=4.1"></script>
+  <script src="packages.js?v=4.1"></script>
+  <script src="terminal.js?v=4.1"></script>
+  <script src="judge0.js?v=4.1"></script>
+  <script src="intellisense.js?v=4.1"></script>
+  <script src="problems.js?v=4.1"></script>
+  <script src="ai-pro.js?v=4.1"></script>
+  <script src="run.js?v=4.1"></script>
+  <script src="notebook.js?v=4.1"></script>
+  <script src="github.js?v=4.1"></script>
+  <script src="agent.js?v=4.1"></script>
+  <script src="app.js?v=4.1"></script>
 </body>
 </html>

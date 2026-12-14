@@ -76,7 +76,11 @@ RULES:
     if (body) {
       const bodyEl = document.createElement('div');
       bodyEl.className = 'agent-card-body';
-      bodyEl.textContent = body;
+      if (kind !== 'error' && typeof window.renderAIMarkdown === 'function') {
+        bodyEl.innerHTML = window.renderAIMarkdown(body);
+      } else {
+        bodyEl.textContent = body;
+      }
       card.appendChild(bodyEl);
     }
 
@@ -478,13 +482,13 @@ RULES:
     if (!goal) return;
     if (!presetGoal && input) input.value = '';
 
-    const key = sessionStorage.getItem('nebula_key') || localStorage.getItem('nebula_key');
-    if (!key) {
-      appendAgentCard('error', 'Missing Gemini API Key', 'Enter your Gemini API Key in AI Copilot first.');
-      window.showToast?.('Enter Gemini API Key first', 'error');
+    const hasKey = window.NebulaAI?.hasActiveKey ? window.NebulaAI.hasActiveKey() : !!(sessionStorage.getItem('nebula_key') || localStorage.getItem('nebula_key'));
+    if (!hasKey) {
+      const spec = window.NebulaAI?.getActiveModelSpec?.() || { provider: 'gemini' };
+      appendAgentCard('error', `Missing ${spec.provider.toUpperCase()} API Key`, 'Click the AI Settings gear icon (top-right) to enter your API key.');
+      window.showToast?.(`Enter ${spec.provider.toUpperCase()} API Key first`, 'error');
       return;
     }
-    sessionStorage.setItem('nebula_key', key);
 
     isRunning = true;
     stopRequested = false;
