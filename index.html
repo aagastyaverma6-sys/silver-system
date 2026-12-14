@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NebulaX v3.0 | Pro Cloud IDE</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%25%27 stop-color=%27%2358a6ff%27/%3E%3Cstop offset=%27100%25%27 stop-color=%27%23a371f7%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b0e14%27/%3E%3Cpath d=%27M18 46V18l28 28V18%27 stroke=%27url(%23g)%27 stroke-width=%277%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 fill=%27none%27/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=3.6" />
+  <link rel="stylesheet" href="style.css?v=3.7" />
   <script src="vs/loader.js"></script>
 </head>
 <body>
@@ -35,28 +35,68 @@
 
     <div class="tb-right">
       <select id="lang-select" class="nx-select" title="Runtime Target">
-        <option value="html">Web (HTML / CSS / JS)</option>
+        <optgroup label="Web &amp; Docs">
+          <option value="html">Web (HTML / CSS / JS)</option>
+          <option value="md">Markdown Preview</option>
+        </optgroup>
         <optgroup label="Popular">
-          <option value="71">Python 3.8</option>
-          <option value="63">Node.js 12</option>
-          <option value="54">C++ (GCC 9.2)</option>
-          <option value="62">Java 13</option>
-          <option value="73">Rust 1.40</option>
+          <option value="python">Python 3</option>
+          <option value="javascript">JavaScript (Node.js)</option>
+          <option value="typescript">TypeScript</option>
+          <option value="cpp">C++ (GCC)</option>
+          <option value="java">Java</option>
+          <option value="rust">Rust</option>
+          <option value="go">Go</option>
+          <option value="csharp">C# (Mono)</option>
         </optgroup>
-        <optgroup label="Systems & Full Stack">
-          <option value="50">C (GCC 9.2)</option>
-          <option value="51">C# (Mono)</option>
-          <option value="60">Go 1.13</option>
-          <option value="68">PHP 7.4</option>
-          <option value="72">Ruby 2.7</option>
-          <option value="74">TypeScript 3.7</option>
+        <optgroup label="Mobile &amp; Modern">
+          <option value="kotlin">Kotlin</option>
+          <option value="swift">Swift</option>
+          <option value="dart">Dart</option>
+          <option value="zig">Zig</option>
+          <option value="nim">Nim</option>
+          <option value="crystal">Crystal</option>
+          <option value="julia">Julia</option>
+          <option value="elixir">Elixir</option>
+          <option value="erlang">Erlang</option>
         </optgroup>
-        <optgroup label="Data & Legacy">
-          <option value="80">R 4.0</option>
-          <option value="78">SQLite 3</option>
-          <option value="45">Assembly (NASM)</option>
-          <option value="47">Basic (FBC)</option>
-          <option value="59">Fortran</option>
+        <optgroup label="Systems &amp; Classic">
+          <option value="c">C (GCC)</option>
+          <option value="asm">Assembly (NASM)</option>
+          <option value="fortran">Fortran</option>
+          <option value="cobol">COBOL</option>
+          <option value="pascal">Pascal (FPC)</option>
+          <option value="d">D (DMD)</option>
+          <option value="objc">Objective-C</option>
+          <option value="basic">FreeBASIC</option>
+        </optgroup>
+        <optgroup label="Scripting &amp; Shell">
+          <option value="bash">Bash</option>
+          <option value="powershell">PowerShell</option>
+          <option value="php">PHP</option>
+          <option value="ruby">Ruby</option>
+          <option value="perl">Perl</option>
+          <option value="lua">Lua</option>
+          <option value="groovy">Groovy</option>
+          <option value="tcl">Tcl</option>
+          <option value="awk">AWK</option>
+        </optgroup>
+        <optgroup label="Functional &amp; JVM">
+          <option value="haskell">Haskell (GHC)</option>
+          <option value="scala">Scala</option>
+          <option value="clojure">Clojure</option>
+          <option value="ocaml">OCaml</option>
+          <option value="fsharp">F#</option>
+          <option value="lisp">Common Lisp</option>
+          <option value="racket">Racket</option>
+          <option value="scheme">Scheme</option>
+        </optgroup>
+        <optgroup label="Data, DB &amp; Esoteric">
+          <option value="r">R</option>
+          <option value="sql">SQLite 3</option>
+          <option value="octave">Octave / MATLAB</option>
+          <option value="prolog">Prolog</option>
+          <option value="brainfuck">Brainfuck</option>
         </optgroup>
       </select>
 
@@ -544,6 +584,20 @@
           <span>Auto-Save Workspace</span>
           <input id="setting-autosave" type="checkbox" />
         </label>
+        <label class="setting-row">
+          <span>Code Runner API</span>
+          <select id="setting-runner" class="nx-select">
+            <option value="auto">Auto (Judge0 → Piston → Wandbox)</option>
+            <option value="judge0">Judge0 CE</option>
+            <option value="piston">Piston API (EMKC)</option>
+            <option value="wandbox">Wandbox</option>
+            <option value="browser">Browser Only (Pyodide + JS)</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>Use Pyodide for .py Files</span>
+          <input id="setting-pyodide" type="checkbox" />
+        </label>
         <button class="nx-btn-full" onclick="window.resetLayout(); window.closeAllModals();">Reset IDE Layout to Defaults</button>
       </div>
     </div>
@@ -587,16 +641,16 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="icons.js?v=3.6"></script>
-  <script src="shortcuts.js?v=3.6"></script>
-  <script src="colab.js?v=3.6"></script>
-  <script src="terminal.js?v=3.6"></script>
-  <script src="judge0.js?v=3.6"></script>
-  <script src="ai-pro.js?v=3.6"></script>
-  <script src="run.js?v=3.6"></script>
-  <script src="notebook.js?v=3.6"></script>
-  <script src="github.js?v=3.6"></script>
-  <script src="agent.js?v=3.6"></script>
-  <script src="app.js?v=3.6"></script>
+  <script src="icons.js?v=3.7"></script>
+  <script src="shortcuts.js?v=3.7"></script>
+  <script src="colab.js?v=3.7"></script>
+  <script src="terminal.js?v=3.7"></script>
+  <script src="judge0.js?v=3.7"></script>
+  <script src="ai-pro.js?v=3.7"></script>
+  <script src="run.js?v=3.7"></script>
+  <script src="notebook.js?v=3.7"></script>
+  <script src="github.js?v=3.7"></script>
+  <script src="agent.js?v=3.7"></script>
+  <script src="app.js?v=3.7"></script>
 </body>
 </html>

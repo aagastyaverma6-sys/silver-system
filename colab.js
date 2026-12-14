@@ -111,6 +111,8 @@
       pyodideBtn.textContent = state.pyodideActive ? 'Browser Python: ON' : 'Enable Browser Python (Pyodide)';
       pyodideBtn.classList.toggle('accent', state.pyodideActive);
     }
+    const settingPy = document.getElementById('setting-pyodide');
+    if (settingPy) settingPy.checked = !!state.pyodideActive;
   }
 
   // Interactive Input Prompt (Works WITH and WITHOUT Colab!)
@@ -243,8 +245,8 @@
     }
   };
 
-  window.toggleBrowserPython = () => {
-    state.pyodideActive = !state.pyodideActive;
+  window.setBrowserPython = (enabled) => {
+    state.pyodideActive = !!enabled;
     localStorage.setItem('nebula_pyodide_active', String(state.pyodideActive));
     updateColabUI();
     window.showToast?.(
@@ -254,9 +256,13 @@
     window.printTerminal?.(
       state.pyodideActive
         ? '[RUNTIME] Browser Python (Pyodide WASM) enabled for .py and Cell Mode.'
-        : '[RUNTIME] Browser Python disabled (using Remote Jupyter or Judge0 CE).',
+        : '[RUNTIME] Browser Python disabled (using selected Code Runner API).',
       'info'
     );
+  };
+
+  window.toggleBrowserPython = () => {
+    window.setBrowserPython(!state.pyodideActive);
   };
 
   // --- Real Remote Jupyter / Colab Tunnel Runtime ---

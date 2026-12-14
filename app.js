@@ -441,15 +441,16 @@
 
   window.getActiveFileName = () => getActiveFile()?.name || '';
 
-  const extToJudgeId = {
-    html: 'html', htm: 'html',
-    py: '71', ipynb: '71',
-    js: '63', mjs: '63', cjs: '63', jsx: '63',
-    cpp: '54', cc: '54', cxx: '54',
-    java: '62', rs: '73', c: '50', h: '50',
-    cs: '51', go: '60', php: '68', rb: '72', ts: '74', tsx: '74',
-    r: '80', sql: '78'
-  };
+  function resolveLangFromExt(ext) {
+    if (!ext) return null;
+    if (window.NEBULA_LANGS) {
+      for (const [key, info] of Object.entries(window.NEBULA_LANGS)) {
+        if (info.exts && info.exts.includes(ext)) return key;
+      }
+    }
+    const fallback = { html: 'html', htm: 'html', md: 'md', py: 'python', ipynb: 'python', js: 'javascript', ts: 'typescript', cpp: 'cpp', c: 'c', java: 'java', rs: 'rust', go: 'go', cs: 'csharp', php: 'php', rb: 'ruby', r: 'r', sql: 'sql' };
+    return fallback[ext] || null;
+  }
 
   function loadActiveToEditor() {
     if (!window.editor) return;
@@ -467,8 +468,9 @@
 
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     const langSel = document.getElementById('lang-select');
-    if (langSel && extToJudgeId[ext]) {
-      langSel.value = extToJudgeId[ext];
+    const resolved = resolveLangFromExt(ext);
+    if (langSel && resolved) {
+      langSel.value = resolved;
     }
 
     window.NebulaNotebook?.onFileLoaded(f.name, f.content || '');
@@ -899,6 +901,10 @@
     document.getElementById('setting-wrap').checked = layoutState.wordWrap === 'on';
     document.getElementById('setting-minimap').checked = !!layoutState.minimap;
     document.getElementById('setting-autosave').checked = !!layoutState.autoSave;
+    const runnerEl = document.getElementById('setting-runner');
+    if (runnerEl) runnerEl.value = localStorage.getItem('nebula_runner_engine') || 'auto';
+    const pyodideEl = document.getElementById('setting-pyodide');
+    if (pyodideEl) pyodideEl.checked = !!window.NebulaColab?.isPyodideActive?.();
   };
 
   window.closeAllModals = () => {
@@ -964,6 +970,13 @@
       layoutState.autoSave = e.target.checked;
       persistLayout();
     });
+    document.getElementById('setting-runner')?.addEventListener('change', (e) => {
+      localStorage.setItem('nebula_runner_engine', e.target.value);
+      window.showToast(`Code Runner Engine: ${e.target.options[e.target.selectedIndex]?.text || e.target.value}`, 'info');
+    });
+    document.getElementById('setting-pyodide')?.addEventListener('change', (e) => {
+      window.setBrowserPython?.(e.target.checked);
+    });
 
     // Auto-reload preview toggle
     document.getElementById('btn-autoreload')?.addEventListener('click', (e) => {
@@ -975,12 +988,14 @@
     // Language selector
     document.getElementById('lang-select')?.addEventListener('change', (e) => {
       const val = e.target.value;
-      const mode = judgeToMonacoMode[val] || 'plaintext';
+      const info = window.NEBULA_LANGS?.[val];
+      const mode = info?.monaco || judgeToMonacoMode[val] || 'plaintext';
+      const snippet = info?.snippet || window.starterSnippets?.[val];
       if (window.editor?.getModel()) {
         monaco.editor.setModelLanguage(window.editor.getModel(), mode);
-        if (window.starterSnippets?.[val]) window.editor.setValue(window.starterSnippets[val]);
+        if (snippet) window.editor.setValue(snippet);
       }
-      setStatus(`Runtime: ${val} | Mode: ${mode}`);
+      setStatus(`Runtime: ${info?.label || val} | Mode: ${mode}`);
     });
 
     // Click outside modal to close
