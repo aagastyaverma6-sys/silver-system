@@ -941,6 +941,9 @@
 
     const is = window.NebulaIntelliSense?.getSettings?.() || {};
     setChk('setting-is-autocomplete', is.autocomplete);
+    setChk('setting-is-inline', is.inlineSuggest);
+    setChk('setting-is-ai-inline', is.aiInline);
+    setChk('setting-is-autoimport', is.autoImport);
     setChk('setting-is-quick', is.quickSuggestions);
     setChk('setting-is-params', is.parameterHints);
     setChk('setting-is-hover', is.hoverDocs);
@@ -1054,6 +1057,9 @@
 
     const isBindings = {
       'setting-is-autocomplete': 'autocomplete',
+      'setting-is-inline': 'inlineSuggest',
+      'setting-is-ai-inline': 'aiInline',
+      'setting-is-autoimport': 'autoImport',
       'setting-is-quick': 'quickSuggestions',
       'setting-is-params': 'parameterHints',
       'setting-is-hover': 'hoverDocs',
